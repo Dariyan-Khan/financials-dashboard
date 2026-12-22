@@ -1,0 +1,14 @@
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+# Cached market data is licensed by its publishers: never commit it
+backend/.cache/
+.env
+.env.*
+!.env.example
+.DS_Store

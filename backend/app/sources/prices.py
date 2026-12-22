@@ -1,0 +1,124 @@
+"""Readers for FRED, the Bank of England and the ECB.
+
+Each returns {series_key: [(iso_date, value), ...]} in date order. Parsing is
+kept apart from fetching so that it can be tested without a network.
+"""
+
+import csv
+import io
+import math
+from datetime import date, datetime, timedelta
+from xml.etree.ElementTree import ParseError
+
+from defusedxml import ElementTree
+
+from ..config import HISTORY_DAYS
+from .http import SourceError, get
+
+Points = list[tuple[str, float]]
+
+
+def _start() -> date:
+    return date.today() - timedelta(days=HISTORY_DAYS)
+
+
+def _number(text: str | None) -> float | None:
+    """A finite number, or None for the blanks publishers use on holidays."""
+    try:
+        value = float((text or "").strip())
+    except ValueError:
+        return None
+    return value if math.isfinite(value) else None
+
+
+def _rows(raw: bytes, needed: list[str], label: str) -> list[dict]:
+    reader = csv.DictReader(io.StringIO(raw.decode("utf-8-sig", "replace").strip()))
+    if not set(needed) <= set(reader.fieldnames or []):
+        raise SourceError(f"{label} sent something other than the expected table")
+    return list(reader)
+
+
+# --- FRED ---------------------------------------------------------------
+
+def parse_fred(raw: bytes, series: str) -> Points:
+    rows = _rows(raw, ["observation_date", series], f"FRED ({series})")
+    return [(r["observation_date"], v) for r in rows
+            if (v := _number(r[series])) is not None]
+
+
+def fetch_fred(series: str) -> dict[str, Points]:
+    # One series per request: FRED answers with a zip file when series of
+    # different frequencies are combined.
+    raw = get("https://fred.stlouisfed.org/graph/fredgraph.csv",
+              {"id": series, "cosd": _start().isoformat()}, f"FRED ({series})")
+    return {series: parse_fred(raw, series)}
+
+
+# --- Bank of England ----------------------------------------------------
+
+BOE_SERIES = ["IUDMNPY", "IUDSOIA"]
+
+
+def parse_boe(raw: bytes) -> dict[str, Points]:
+    out: dict[str, Points] = {s: [] for s in BOE_SERIES}
+    for row in _rows(raw, ["DATE", *BOE_SERIES], "The Bank of England"):
+        day = datetime.strptime(row["DATE"].strip(), "%d %b %Y").date().isoformat()
+        for series in BOE_SERIES:
+            if (value := _number(row[series])) is not None:
+                out[series].append((day, value))
+    return out
+
+
+def fetch_boe() -> dict[str, Points]:
+    raw = get(
+        "https://www.bankofengland.co.uk/boeapps/database/_iadb-fromshowcolumns.asp",
+        {"csv.x": "yes", "Datefrom": _start().strftime("%d/%b/%Y"), "Dateto": "now",
+         "SeriesCodes": ",".join(BOE_SERIES), "CSVF": "TN", "UsingCodes": "Y",
+         "VPD": "Y", "VFD": "N"},
+        "The Bank of England")
+    return parse_boe(raw)
+
+
+# --- ECB ----------------------------------------------------------------
+
+def parse_ecb_fx(raw: bytes) -> dict[str, Points]:
+    """Turn units-per-euro reference rates into the pairs markets quote."""
+    out: dict[str, Points] = {"USD": [], "USD / GBP": [], "JPY / USD": []}
+    try:
+        root = ElementTree.fromstring(raw)
+    except ParseError as error:
+        raise SourceError("The ECB sent an unreadable exchange rate file") from error
+    for day in root.iter():
+        when = day.get("time")
+        if not when:
+            continue
+        rates = {c.get("currency"): _number(c.get("rate")) for c in day}
+        usd, gbp, jpy = rates.get("USD"), rates.get("GBP"), rates.get("JPY")
+        if usd:
+            out["USD"].append((when, usd))
+            if gbp:
+                out["USD / GBP"].append((when, usd / gbp))
+            if jpy:
+                out["JPY / USD"].append((when, jpy / usd))
+    if not out["USD"]:
+        raise SourceError("The ECB exchange rate file had no rates in it")
+    start = _start().isoformat()
+    return {k: sorted(p for p in v if p[0] >= start) for k, v in out.items()}
+
+
+def fetch_ecb_fx() -> dict[str, Points]:
+    return parse_ecb_fx(get("https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.xml",
+                            label="The ECB (exchange rates)"))
+
+
+def parse_ecb_yc(raw: bytes) -> dict[str, Points]:
+    rows = _rows(raw, ["TIME_PERIOD", "OBS_VALUE"], "The ECB (yield curve)")
+    return {"SR_10Y": sorted((r["TIME_PERIOD"], v) for r in rows
+                             if (v := _number(r["OBS_VALUE"])) is not None)}
+
+
+def fetch_ecb_yc() -> dict[str, Points]:
+    raw = get("https://data-api.ecb.europa.eu/service/data/YC/B.U2.EUR.4F.G_N_A.SV_C_YM.SR_10Y",
+              {"startPeriod": _start().isoformat(), "format": "csvdata"},
+              "The ECB (yield curve)")
+    return parse_ecb_yc(raw)

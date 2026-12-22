@@ -1,0 +1,69 @@
+import pytest
+
+from app.sources import ft, prices
+from app.sources.http import SourceError
+
+
+def test_fred_skips_holidays():
+    raw = b"observation_date,DGS10\n2026-12-23,4.10\n2026-12-25,\n2026-12-28,4.15\n"
+    assert prices.parse_fred(raw, "DGS10") == [("2026-12-23", 4.10), ("2026-12-28", 4.15)]
+
+
+def test_fred_rejects_a_page_that_is_not_a_table():
+    with pytest.raises(SourceError):
+        prices.parse_fred(b"<html>Too many requests</html>", "DGS10")
+
+
+def test_boe_handles_series_that_end_on_different_days():
+    raw = b"DATE,IUDMNPY,IUDSOIA\r\n17 Dec 2026,5,3.9875\r\n18 Dec 2026,,3.9863\r\n"
+    out = prices.parse_boe(raw)
+    assert out["IUDMNPY"] == [("2026-12-17", 5.0)]
+    assert out["IUDSOIA"][-1] == ("2026-12-18", 3.9863)
+
+
+def test_ecb_rates_become_market_pairs(monkeypatch):
+    monkeypatch.setattr(prices, "HISTORY_DAYS", 100_000)
+    raw = b"""<?xml version="1.0"?>
+    <gesmes:Envelope xmlns:gesmes="http://www.gesmes.org/xml/2002-08-01"
+      xmlns="http://www.ecb.int/vocabulary/2002-08-01/eurofxref"><Cube>
+      <Cube time="2026-12-22"><Cube currency="USD" rate="1.2"/><Cube currency="JPY" rate="180"/>
+        <Cube currency="GBP" rate="0.8"/></Cube>
+      <Cube time="2026-12-21"><Cube currency="USD" rate="1.1"/></Cube>
+    </Cube></gesmes:Envelope>"""
+    out = prices.parse_ecb_fx(raw)
+    assert out["USD"] == [("2026-12-21", 1.1), ("2026-12-22", 1.2)]
+    assert out["USD / GBP"] == [("2026-12-22", pytest.approx(1.5))]
+    assert out["JPY / USD"] == [("2026-12-22", pytest.approx(150))]
+
+
+def test_ecb_yield_curve():
+    raw = b"KEY,TIME_PERIOD,OBS_VALUE\nYC,2026-12-18,2.9\nYC,2026-12-17,2.8\n"
+    assert prices.parse_ecb_yc(raw)["SR_10Y"] == [("2026-12-17", 2.8), ("2026-12-18", 2.9)]
+
+
+def _feed(link="https://www.ft.com/content/abc"):
+    return f"""<rss><channel><item><title>Gilt yields &lt;b&gt;jump&lt;/b&gt;</title>
+      <description>Sterling slips</description><link>{link}</link>
+      <pubDate>Tue, 22 Dec 2026 09:00:00 GMT</pubDate></item></channel></rss>""".encode()
+
+
+def test_ft_items_are_cleaned_and_tagged():
+    [item] = ft.parse_feed(_feed(), "Markets")
+    assert item["title"] == "Gilt yields jump"
+    assert item["topics"] == ["rates", "fx"]
+    assert item["published"] == "2026-12-22T09:00:00+00:00"
+
+
+@pytest.mark.parametrize("link", ["javascript:alert(1)", "https://notft.com/x",
+                                  "https://ft.com.evil.example/x", "http://www.ft.com/x"])
+def test_ft_links_must_be_ft_pages(link):
+    assert ft.parse_feed(_feed(link), "Markets") == []
+
+
+def test_topics_match_whole_words_only():
+    assert ft.topics("Fedex golden tools") == []
+
+
+def test_same_story_in_two_feeds_appears_once():
+    a, b = ft.parse_feed(_feed(), "Markets"), ft.parse_feed(_feed(), "Companies")
+    assert [i["section"] for i in ft.merge([a, b])] == ["Markets"]
