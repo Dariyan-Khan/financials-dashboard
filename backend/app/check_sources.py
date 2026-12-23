@@ -11,7 +11,7 @@ def main() -> int:
     jobs = {f"FRED {i.key}": (lambda k=i.key: prices.fetch_fred(k))
             for i in CATALOG if i.source == "fred"}
     jobs |= {"Bank of England": prices.fetch_boe, "ECB exchange rates": prices.fetch_ecb_fx,
-             "ECB yield curve": prices.fetch_ecb_yc}
+             "Bundesbank": prices.fetch_bundesbank}
     failed = 0
     for name, fetch in jobs.items():
         try:

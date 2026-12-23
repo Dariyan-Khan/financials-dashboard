@@ -12,14 +12,14 @@ Points = analytics.Points
 _SHARED = {  # one download that feeds several indicators
     "boe": prices.fetch_boe,
     "ecb_fx": prices.fetch_ecb_fx,
-    "ecb_yc": prices.fetch_ecb_yc,
+    "bundesbank": prices.fetch_bundesbank,
 }
 _DERIVED = {
     "vix_ratio": ("vix", "vix3m", lambda a, b: a / b),
     "us2s10s": ("ust10", "ust2", lambda a, b: (a - b) * 100),
 }
 SOURCE_NAMES = {"fred": "FRED", "boe": "Bank of England", "ecb_fx": "ECB",
-                "ecb_yc": "ECB", "derived": "Calculated"}
+                "bundesbank": "Bundesbank", "derived": "Calculated"}
 
 
 def _download(indicator: Indicator) -> tuple[Points, str | None]:

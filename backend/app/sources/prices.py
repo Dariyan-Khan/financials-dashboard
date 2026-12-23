@@ -1,4 +1,4 @@
-"""Readers for FRED, the Bank of England and the ECB.
+"""Readers for FRED, the Bank of England, the ECB and the Bundesbank.
 
 Each returns {series_key: [(iso_date, value), ...]} in date order. Parsing is
 kept apart from fetching so that it can be tested without a network.
@@ -7,6 +7,7 @@ kept apart from fetching so that it can be tested without a network.
 import csv
 import io
 import math
+import re
 from datetime import date, datetime, timedelta
 from xml.etree.ElementTree import ParseError
 
@@ -111,14 +112,23 @@ def fetch_ecb_fx() -> dict[str, Points]:
                             label="The ECB (exchange rates)"))
 
 
-def parse_ecb_yc(raw: bytes) -> dict[str, Points]:
-    rows = _rows(raw, ["TIME_PERIOD", "OBS_VALUE"], "The ECB (yield curve)")
-    return {"SR_10Y": sorted((r["TIME_PERIOD"], v) for r in rows
-                             if (v := _number(r["OBS_VALUE"])) is not None)}
+# --- Bundesbank ---------------------------------------------------------
+
+# A date, a separator, then a number with either decimal mark. Heading lines
+# and the "." that marks a holiday do not match.
+_BBK_ROW = re.compile(r'^"?(\d{4}-\d{2}-\d{2})"?[;,]"?(-?\d+(?:[.,]\d+)?)', re.M)
 
 
-def fetch_ecb_yc() -> dict[str, Points]:
-    raw = get("https://data-api.ecb.europa.eu/service/data/YC/B.U2.EUR.4F.G_N_A.SV_C_YM.SR_10Y",
-              {"startPeriod": _start().isoformat(), "format": "csvdata"},
-              "The ECB (yield curve)")
-    return parse_ecb_yc(raw)
+def parse_bundesbank(raw: bytes) -> dict[str, Points]:
+    rows = _BBK_ROW.findall(raw.decode("utf-8-sig", "replace"))
+    if not rows:
+        raise SourceError("The Bundesbank sent something other than the expected table")
+    return {"WT1010": sorted((day, float(v.replace(",", "."))) for day, v in rows)}
+
+
+def fetch_bundesbank() -> dict[str, Points]:
+    """Daily yield of the current 10-year federal bond."""
+    raw = get("https://api.statistiken.bundesbank.de/rest/data/BBSSY/"
+              "D.REN.EUR.A630.000000WT1010.A",
+              {"format": "bbk_csv", "startPeriod": _start().isoformat()}, "The Bundesbank")
+    return parse_bundesbank(raw)

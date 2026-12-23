@@ -34,7 +34,8 @@ To run on invented numbers with no network, start the backend with `DEMO=1`. To 
 |---|---|
 | FRED | US and Japanese equities, VIX, Treasuries, credit spreads, broad dollar, Brent, Bitcoin |
 | Bank of England | 10-year gilt, SONIA |
-| ECB | EUR/USD, GBP/USD, USD/JPY, euro area AAA 10-year yield |
+| ECB | EUR/USD, GBP/USD, USD/JPY |
+| Bundesbank | 10-year Bund |
 | Financial Times RSS | Headlines |
 
 These are end-of-day numbers, not live prices. FRED is usually a day behind, and Brent and the broad dollar about a week. Each row shows its own date, and is marked "Late" when an expected update is missing.

@@ -23,7 +23,7 @@ class Indicator:
     name: str
     group: str
     change: Change
-    source: str  # fred | boe | ecb_fx | ecb_yc | derived
+    source: str  # fred | boe | ecb_fx | bundesbank | derived
     key: str  # the publisher's series code, or the formula for derived series
     why: str
     unit: str = ""  # shown after the value
@@ -63,8 +63,8 @@ CATALOG: list[Indicator] = [
               "Inflation the bond market is pricing over ten years.", "%"),
     Indicator("gilt10", "UK 10-year gilt", "rates", "bp", "boe", "IUDMNPY",
               "Par yield from the Bank of England. Watch it around fiscal events.", "%", 2, 7),
-    Indicator("eur10", "Euro area AAA 10-year", "rates", "bp", "ecb_yc", "SR_10Y",
-              "A stand-in for the Bund: the ECB's curve of AAA government bonds.", "%"),
+    Indicator("bund10", "German 10-year Bund", "rates", "bp", "bundesbank", "WT1010",
+              "The euro area's benchmark yield, from the Bundesbank.", "%"),
     Indicator("fedfunds", "Fed funds", "rates", "bp", "fred", "DFF",
               "The effective overnight rate the Fed steers.", "%", 2, 7, False),
     Indicator("sonia", "SONIA", "rates", "bp", "boe", "IUDSOIA",

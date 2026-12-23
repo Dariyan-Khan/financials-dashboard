@@ -8,7 +8,7 @@ from datetime import UTC, date, datetime, timedelta
 _SHAPE = {
     "SP500": (5000, .009), "NASDAQ100": (18000, .012), "NIKKEI225": (38000, .012),
     "VIXCLS": (17, .055), "VXVCLS": (19.5, .03), "DGS2": (4, .012), "DGS10": (4.3, .011),
-    "DFII10": (2, .016), "T10YIE": (2.3, .008), "IUDMNPY": (4.5, .01), "SR_10Y": (2.7, .012),
+    "DFII10": (2, .016), "T10YIE": (2.3, .008), "IUDMNPY": (4.5, .01), "WT1010": (2.7, .012),
     "DFF": (4, .0005), "IUDSOIA": (4.2, .0005), "BAMLH0A0HYM2": (3.2, .015),
     "BAMLC0A0CM": (.95, .012), "BAMLHE00EHYIOAS": (3.4, .014), "USD": (1.1, .004),
     "USD / GBP": (1.3, .004), "JPY / USD": (150, .005), "DTWEXBGS": (121, .003),

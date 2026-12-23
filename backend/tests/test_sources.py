@@ -36,9 +36,17 @@ def test_ecb_rates_become_market_pairs(monkeypatch):
     assert out["JPY / USD"] == [("2026-12-22", pytest.approx(150))]
 
 
-def test_ecb_yield_curve():
-    raw = b"KEY,TIME_PERIOD,OBS_VALUE\nYC,2026-12-18,2.9\nYC,2026-12-17,2.8\n"
-    assert prices.parse_ecb_yc(raw)["SR_10Y"] == [("2026-12-17", 2.8), ("2026-12-18", 2.9)]
+@pytest.mark.parametrize("raw", [
+    b'"";WT1010\n"";Daily yield\n2026-12-18;2,85;\n2026-12-19;.;No value\n2026-12-22;2,9;\n',
+    b'"",WT1010\nunit,PERCENT\n2026-12-18,2.85,\n2026-12-19,.,No value\n2026-12-22,2.9,\n',
+])
+def test_bundesbank_reads_german_and_english_layouts(raw):
+    assert prices.parse_bundesbank(raw)["WT1010"] == [("2026-12-18", 2.85), ("2026-12-22", 2.9)]
+
+
+def test_bundesbank_rejects_a_page_that_is_not_a_table():
+    with pytest.raises(SourceError):
+        prices.parse_bundesbank(b"<html>Error</html>")
 
 
 def _feed(link="https://www.ft.com/content/abc"):
