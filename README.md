@@ -23,7 +23,7 @@ This installs what it needs, starts both servers and opens http://localhost:3210
 ./share.command
 ```
 
-This puts the dashboard online through [ngrok](https://ngrok.com) behind a password, and prints the link. It asks for a password and your ngrok authtoken the first time. It runs in the background, so you can close the window, but the computer must stay on and awake. Use `./share.command stop` to take it offline, and `./share.command password` to change the password.
+This puts the dashboard online through [ngrok](https://ngrok.com) behind a password, and prints the link. It asks for a password and your ngrok authtoken the first time. It runs in the background, so you can close the window, but the computer must stay on and awake. Use `./share.command stop` to take it offline, `./share.command password` to change the password, and `./share.command token` to replace the authtoken.
 
 ### For development
 

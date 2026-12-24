@@ -3,6 +3,7 @@
 #   ./share.command            start, or show the link if it is already running
 #   ./share.command stop       take it offline
 #   ./share.command password   choose a new password
+#   ./share.command token      enter a new ngrok authtoken
 cd "$(dirname "$0")" || exit 1
 
 SESSION=markets-dashboard
@@ -16,6 +17,22 @@ stop() { tmux kill-session -t "=$SESSION" 2>/dev/null; }
 link() {  # ngrok lists its links on this computer only
   curl -s -m 3 http://127.0.0.1:4040/api/tunnels \
     | grep -oE '"public_url": ?"https://[^"]+"' | grep -oE 'https://[^"]+' | head -1
+}
+ask_token() {
+  echo
+  echo "Open https://dashboard.ngrok.com/get-started/your-authtoken and press its Copy button."
+  echo "(It is a long mix of letters and numbers with a _ in it. An API key will not work.)"
+  while true; do
+    read -r -s -p "Paste it here, then press Return (nothing will show): " token || exit 1; echo
+    # Accept the whole "ngrok config add-authtoken ..." line too, and drop quotes.
+    token=$(printf '%s' "$token" | tr -d "\"'\r" | awk '{print $NF}')
+    if [[ "$token" =~ ^[A-Za-z0-9]+_[A-Za-z0-9]+$ ]] && [ ${#token} -ge 30 ]; then
+      ngrok config add-authtoken "$token" >/dev/null && return
+      echo "ngrok could not save that token."
+    else
+      echo "That does not look like an authtoken (${#token} characters). Copy it again."
+    fi
+  done
 }
 show() {
   echo
@@ -56,11 +73,11 @@ while [ ! -s .password ]; do
   (umask 077; printf '%s' "$first" > .password)
 done
 
-if ! grep -qsE '^ *authtoken: *[^ ]' "$HOME/Library/Application Support/ngrok/ngrok.yml" \
+if [ "$1" = token ]; then
+  ask_token
+elif ! grep -qsE '^ *authtoken: *[^ ]' "$HOME/Library/Application Support/ngrok/ngrok.yml" \
     "$HOME/.config/ngrok/ngrok.yml" && [ -z "$NGROK_AUTHTOKEN" ]; then
-  echo "Copy your authtoken from https://dashboard.ngrok.com/get-started/your-authtoken"
-  read -r -s -p "Paste it here: " token || exit 1; echo
-  ngrok config add-authtoken "$token" >/dev/null || fail "ngrok did not accept that token."
+  ask_token
 fi
 
 echo "Starting. The first time takes a minute or two."
@@ -80,11 +97,23 @@ fi
 status=$(curl -s -m 20 -o /dev/null -w '%{http_code}' http://127.0.0.1:$WEB_PORT/)
 [ "$status" = 401 ] || { stop; fail "The password check is not working, so nothing was put online."; }
 
-tmux split-window -h -t "=$SESSION:" "ngrok http $WEB_PORT"
-for _ in $(seq 20); do url=$(link); [ -n "$url" ] && break; sleep 1; done
-if [ -z "$url" ]; then
-  tmux capture-pane -p -t "=$SESSION:" | grep .
-  stop; fail "ngrok did not start. The reason is above."
-fi
+while true; do
+  pane=$(tmux split-window -h -P -F '#{pane_id}' -t "=$SESSION:" "ngrok http $WEB_PORT")
+  for _ in $(seq 20); do
+    url=$(link); [ -n "$url" ] && break 2
+    [ "$(tmux display-message -p -t "$pane" '#{pane_dead}')" = 1 ] && break
+    sleep 1
+  done
+  reason=$(tmux capture-pane -p -J -S - -t "$pane" | grep .)
+  tmux kill-pane -t "$pane"
+  # These codes mean the token is missing, malformed, wrong or revoked.
+  if [[ "$reason" =~ ERR_NGROK_(105|107|4018)([^0-9]|$) ]]; then
+    echo "ngrok did not accept the saved authtoken."
+    ask_token
+  else
+    echo "$reason"
+    stop; fail "ngrok did not start. The reason is above."
+  fi
+done
 show "$url"
 echo "You can close this window. Your computer must stay on and awake."
