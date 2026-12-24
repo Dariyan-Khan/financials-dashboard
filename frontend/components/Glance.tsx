@@ -1,7 +1,7 @@
 import { formatChange, formatValue } from "@/lib/format";
 import type { Indicator } from "@/lib/types";
 
-const KEY = ["spx", "ndx", "vix", "hy", "ust10", "dollar", "brent", "btc"];
+const KEY = ["spx", "ndx", "small", "vix", "ust10", "dollar", "brent", "btc"];
 
 /** The handful of numbers that sum up the day. */
 export function Glance({ indicators, onSelect }: {
