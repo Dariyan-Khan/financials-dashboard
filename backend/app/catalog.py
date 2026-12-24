@@ -57,14 +57,16 @@ class Indicator:
 CATALOG: list[Indicator] = [
     # Equities
     Indicator("spx", "S&P 500", "indices", "pct", "fred", "SP500",
-              "US large caps, the default read on risk appetite."),
+              "About 500 of the largest US companies, weighted by size. This is what most people "
+              "mean by the market."),
     Indicator("ndx", "Nasdaq 100", "indices", "pct", "fred", "NASDAQ100",
-              "Mega-cap tech. Sensitive to real yields as well as earnings."),
+              "The 100 largest non-financial companies on the Nasdaq exchange, mostly tech. It "
+              "tends to fall harder than the S&P 500 when interest rates rise."),
     Indicator("dow", "Dow Jones", "indices", "pct", "fred", "DJIA",
               "Thirty large US companies, weighted by share price."),
     Indicator("small", "US small caps", "indices", "pct", "fred", "NASDAQNQUSS",
-              "Nasdaq's small-cap index, a stand-in for the Russell 2000. Sensitive to "
-              "US growth and borrowing costs."),
+              "Smaller US companies, from Nasdaq's small-cap index. A stand-in for the Russell "
+              "2000. They depend more on the US economy and on borrowing costs."),
     # Sectors: Nasdaq's US Benchmark indices, which follow the ICB sectors
     Indicator("tech", "Technology", "sectors", "pct", "fred", "NASDAQNQUSB10",
               "Cyclical. The largest sector, so it often decides the index."),
@@ -117,7 +119,8 @@ CATALOG: list[Indicator] = [
               "Nasdaq's emerging markets index, in dollars."),
     # Volatility
     Indicator("vix", "VIX", "volatility", "pts", "fred", "VIXCLS",
-              "One-month implied volatility on the S&P 500."),
+              "How much the S&P 500 is expected to swing over the next month, taken from option "
+              "prices. Under 15 is calm, over 30 is fearful."),
     Indicator("vix3m", "VIX3M", "volatility", "pts", "fred", "VXVCLS",
               "Three-month implied volatility on the S&P 500.", rank=False),
     Indicator("vix_ratio", "VIX / VIX3M", "volatility", "pts", "derived", "vix / vix3m",
@@ -135,7 +138,8 @@ CATALOG: list[Indicator] = [
     Indicator("ust2", "US 2-year", "yields", "bp", "fred", "DGS2",
               "Tracks where the market expects Fed policy to go.", "%"),
     Indicator("ust10", "US 10-year", "yields", "bp", "fred", "DGS10",
-              "Growth, inflation and term premium in one number.", "%"),
+              "What the US government pays to borrow for ten years. It feeds into mortgages, "
+              "company borrowing and share prices.", "%"),
     Indicator("us2s10s", "US 2s10s curve", "yields", "bp", "derived", "(ust10 - ust2) * 100",
               "Below zero, the curve is inverted.", "bp", 0),
     Indicator("real10", "US 10-year real yield", "inflation", "bp", "fred", "DFII10",
@@ -170,11 +174,13 @@ CATALOG: list[Indicator] = [
     Indicator("usdjpy", "USD/JPY", "fx", "pct", "ecb_fx", "JPY / USD",
               "The carry and risk barometer. Cross of two ECB reference rates."),
     Indicator("dollar", "Broad dollar index", "fx", "pct", "fred", "DTWEXBGS",
-              "The Fed's trade-weighted dollar, published weekly. Not the same as DXY.",
+              "The Fed's measure of the dollar against the currencies of America's trading "
+              "partners. Up means a stronger dollar. Published weekly, and not the same as DXY.",
               "", 2, 12),
     # Commodities and crypto
     Indicator("brent", "Brent crude", "energy", "pct", "fred", "DCOILBRENTEU",
-              "Spot price in dollars a barrel. Published about a week late.", "", 2, 12),
+              "The world's main oil price, in dollars a barrel. Feeds into inflation and energy "
+              "shares. Can be up to a week old.", "", 2, 12),
     Indicator("wti", "WTI crude", "energy", "pct", "fred", "DCOILWTICO",
               "The US benchmark, in dollars a barrel. Published about a week late.", "", 2, 12),
     Indicator("natgas", "US natural gas", "energy", "pct", "fred", "DHHNGSP",
@@ -188,7 +194,8 @@ CATALOG: list[Indicator] = [
     Indicator("gvz", "Gold volatility", "metals", "pts", "fred", "GVZCLS",
               "GVZ: the VIX of gold. It says how nervous the gold market is, not which way."),
     Indicator("btc", "Bitcoin", "coins", "pct", "fred", "CBBTCUSD",
-              "Coinbase price in dollars. A gauge of speculative appetite.", "", 0),
+              "The largest cryptocurrency, in dollars. It often rises and falls with investors' "
+              "appetite for risk.", "", 0),
     Indicator("eth", "Ether", "coins", "pct", "fred", "CBETHUSD",
               "Coinbase price in dollars.", "", 0),
     Indicator("ethbtc", "Ether / Bitcoin", "coins", "pct", "derived", "eth / btc",

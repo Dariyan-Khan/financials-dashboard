@@ -84,8 +84,23 @@ section { background: var(--surface); border-radius: 12px; padding: 1.125rem 1re
 
 /* At a glance */
 .glance { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 0 1rem; margin-top: 0.5rem; }
-.glance button { width: 100%; padding: 0.625rem 0; font-variant-numeric: tabular-nums; }
-.glance button:hover b { text-decoration: underline; }
+.glance li { position: relative; }
+.glance .tile { width: 100%; padding: 0.625rem 2.25rem 0.625rem 0; font-variant-numeric: tabular-nums; }
+.glance .info { position: absolute; top: 0; right: 0; width: 2.75rem; height: 2.75rem; display: grid; place-items: center; }
+.glance .info i {
+  width: 1.125rem; height: 1.125rem; border: 1px solid var(--axis); border-radius: 50%;
+  color: var(--ink-2); font-size: 0.75rem; font-style: normal; font-weight: 600;
+  line-height: 1rem; text-align: center;
+}
+.glance .info:hover i, .glance .info[aria-expanded="true"] i { border-color: var(--ink); color: var(--ink); }
+.tip {
+  position: absolute; z-index: 2; top: calc(100% - 0.25rem); left: 0; width: min(18rem, 78vw);
+  padding: 0.75rem 0.875rem; background: var(--surface); border: 1px solid var(--axis);
+  border-radius: 8px; box-shadow: 0 6px 20px rgb(0 0 0 / 0.18); font-size: 0.9375rem; line-height: 1.45;
+}
+.tip.end { left: auto; right: 0; }
+.tip p { margin-top: 0.25rem; }
+.glance .tile:hover b { text-decoration: underline; }
 .glance span, .glance b { display: block; line-height: 1.35; }
 .glance b { font-size: 1.25rem; font-weight: 600; }
 
