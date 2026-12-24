@@ -1,11 +1,11 @@
 import { Fragment } from "react";
 import { formatChange, formatDay, formatValue, PERIODS } from "@/lib/format";
-import type { Indicator, Period } from "@/lib/types";
+import type { Group, Indicator, Period } from "@/lib/types";
 import { SeriesChart } from "./SeriesChart";
 import { Sparkline } from "./Sparkline";
 
 export function IndicatorTable({ groups, indicators, period, open, onToggle }: {
-  groups: { id: string; name: string }[];
+  groups: Group[];
   indicators: Indicator[];
   period: Period;
   open: string | null;

@@ -9,6 +9,13 @@ def test_fred_skips_holidays():
     assert prices.parse_fred(raw, "DGS10") == [("2026-12-23", 4.10), ("2026-12-28", 4.15)]
 
 
+def test_holiday_repeats_are_dropped_from_nasdaq_indices_only():
+    rows = "\n2026-12-24,10\n2026-12-25,10\n2026-12-28,11\n"
+    sector = prices.parse_fred(f"observation_date,NASDAQNQUSB10{rows}".encode(), "NASDAQNQUSB10")
+    assert [d for d, _ in sector] == ["2026-12-24", "2026-12-28"]
+    assert len(prices.parse_fred(f"observation_date,DFF{rows}".encode(), "DFF")) == 3
+
+
 def test_fred_rejects_a_page_that_is_not_a_table():
     with pytest.raises(SourceError):
         prices.parse_fred(b"<html>Too many requests</html>", "DGS10")

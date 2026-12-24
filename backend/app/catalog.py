@@ -116,14 +116,6 @@ CATALOG: list[Indicator] = [
     Indicator("em", "Emerging markets", "regions", "pct", "fred", "NASDAQNQEM",
               "Nasdaq's emerging markets index, in dollars."),
     # Volatility
-    Indicator("vxn", "Nasdaq 100 volatility", "volatility", "pts", "fred", "VXNCLS",
-              "VXN: the VIX of the Nasdaq 100."),
-    Indicator("rv21", "S&P 500 realised volatility", "volatility", "pts", "derived",
-              "21-day, annualised", "How much the index has actually moved over the past "
-              "month, on the same scale as VIX.", rank=False),
-    Indicator("vrp", "VIX minus realised", "volatility", "pts", "derived", "vix - rv21",
-              "Usually positive. High means options cost a lot for how calm the market has "
-              "been, and below zero means it is moving more than VIX implies.", rank=False),
     Indicator("vix", "VIX", "volatility", "pts", "fred", "VIXCLS",
               "One-month implied volatility on the S&P 500."),
     Indicator("vix3m", "VIX3M", "volatility", "pts", "fred", "VXVCLS",
@@ -131,6 +123,14 @@ CATALOG: list[Indicator] = [
     Indicator("vix_ratio", "VIX / VIX3M", "volatility", "pts", "derived", "vix / vix3m",
               "Above 1, near-term fear exceeds medium-term fear: a stress signal.",
               rank=False),
+    Indicator("rv21", "S&P 500 realised volatility", "volatility", "pts", "derived",
+              "21-day, annualised", "How much the index has actually moved over the past "
+              "month, on the same scale as VIX.", rank=False),
+    Indicator("vrp", "VIX minus realised", "volatility", "pts", "derived", "vix - rv21",
+              "Usually positive. High means options cost a lot for how calm the market has "
+              "been, and below zero means it is moving more than VIX implies.", rank=False),
+    Indicator("vxn", "Nasdaq 100 volatility", "volatility", "pts", "fred", "VXNCLS",
+              "VXN: the VIX of the Nasdaq 100."),
     # Rates
     Indicator("ust2", "US 2-year", "yields", "bp", "fred", "DGS2",
               "Tracks where the market expects Fed policy to go.", "%"),

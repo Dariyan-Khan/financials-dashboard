@@ -43,8 +43,13 @@ def _rows(raw: bytes, needed: list[str], label: str) -> list[dict]:
 
 def parse_fred(raw: bytes, series: str) -> Points:
     rows = _rows(raw, ["observation_date", series], f"FRED ({series})")
-    return [(r["observation_date"], v) for r in rows
-            if (v := _number(r[series])) is not None]
+    points = [(r["observation_date"], v) for r in rows
+              if (v := _number(r[series])) is not None]
+    if series.startswith("NASDAQNQ"):
+        # Nasdaq's own indices repeat the last value on market holidays, which
+        # would read as a day with no change.
+        points = [p for n, p in enumerate(points) if n == 0 or p[1] != points[n - 1][1]]
+    return points
 
 
 def fetch_fred(series: str) -> dict[str, Points]:

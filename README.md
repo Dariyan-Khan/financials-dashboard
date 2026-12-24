@@ -4,8 +4,9 @@ A daily markets dashboard: what moved, how unusual each move was, what the moves
 
 - **What moved most** ranks the latest daily moves against a typical day for each market, so a bond yield and a stock index can be compared.
 - **What the moves say** applies fixed rules for the market regime, credit against equities, the volatility curve and the yield curve. The rules are in `backend/app/analytics.py`.
-- **Every market** lists 24 indicators with history charts.
-- **Headlines** come from FT RSS feeds, matched to markets by keyword.
+- **Headlines** come from FT RSS feeds, matched to each page by keyword.
+
+There are five pages. **Digest** sums up the day. **Equities** is the most detailed, with US sectors, breadth, regions, volatility and credit as a cross-check. **Commodities**, **Rates & inflation** (which also holds currencies) and **Crypto** cover the rest. Every row opens a chart of up to three years. The pages and rows are listed in `backend/app/catalog.py`.
 
 ## Run it
 
@@ -48,15 +49,15 @@ To run on invented numbers with no network, start the backend with `DEMO=1`. To 
 
 | Source | Used for |
 |---|---|
-| FRED | US and Japanese equities, VIX, Treasuries, credit spreads, broad dollar, Brent, Bitcoin |
+| FRED | Equity indices and sectors, volatility indices, Treasuries, inflation expectations, credit spreads, broad dollar, oil, gas, Bitcoin, Ether |
 | Bank of England | 10-year gilt, SONIA |
 | ECB | EUR/USD, GBP/USD, USD/JPY |
 | Bundesbank | 10-year Bund |
 | Financial Times RSS | Headlines |
 
-These are end-of-day numbers, not live prices. FRED is usually a day behind, and Brent and the broad dollar about a week. Each row shows its own date, and is marked "Late" when an expected update is missing.
+These are end-of-day numbers, not live prices. FRED is usually a day behind, and energy prices and the broad dollar can be up to a week. Each row shows its own date, and is marked "Late" when an expected update is missing.
 
-There is no free official source here for gold, copper, sector ETFs, single stocks, the MOVE index, CDX, iTraxx or swaps, so they are not included.
+There is no free official source here for the gold price, copper, single stocks, the MOVE index, CDX, iTraxx or swaps, so they are not included.
 
 ### FT headlines
 
