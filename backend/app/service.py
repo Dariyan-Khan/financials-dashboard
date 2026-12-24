@@ -4,7 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime, timedelta
 
 from . import analytics, config, demo, store
-from .catalog import BY_ID, CATALOG, GROUPS, Indicator
+from .catalog import BY_ID, CATALOG, PAGE_OF, PAGES, Indicator
 from .sources import ft, prices
 
 Points = analytics.Points
@@ -14,40 +14,74 @@ _SHARED = {  # one download that feeds several indicators
     "ecb_fx": prices.fetch_ecb_fx,
     "bundesbank": prices.fetch_bundesbank,
 }
+
+
+def _pair(formula):
+    return lambda left, right: analytics.combine(left, right, formula)
+
+
+# Calculated series: what goes in, and how it is combined. An input is another
+# indicator's id, or "fred:CODE" for a series that has no row of its own. Later
+# entries can use earlier ones.
 _DERIVED = {
-    "vix_ratio": ("vix", "vix3m", lambda a, b: a / b),
-    "us2s10s": ("ust10", "ust2", lambda a, b: (a - b) * 100),
+    "vix_ratio": (("vix", "vix3m"), _pair(lambda a, b: a / b)),
+    "us2s10s": (("ust10", "ust2"), _pair(lambda a, b: (a - b) * 100)),
+    "small_rel": (("small", "spx"), _pair(lambda a, b: a / b * 100)),
+    "equal_rel": (("fred:NASDAQNETR", "fred:NASDAQXNDX"), _pair(lambda a, b: a / b * 100)),
+    "rv21": (("spx",), analytics.realised_volatility),
+    "vrp": (("vix", "rv21"), _pair(lambda a, b: a - b)),
+    "ethbtc": (("eth", "btc"), _pair(lambda a, b: a / b)),
 }
+_CYCLICAL = ["tech", "financials", "discretionary", "industrials", "materials"]
+_DEFENSIVE = ["health", "staples", "utilities"]
 SOURCE_NAMES = {"fred": "FRED", "boe": "Bank of England", "ecb_fx": "ECB",
                 "bundesbank": "Bundesbank", "derived": "Calculated"}
 
 
-def _download(indicator: Indicator) -> tuple[Points, str | None]:
+def _download(source: str, key: str) -> tuple[Points, str | None]:
     if config.DEMO:
-        return demo.series(indicator.key), None
-    if indicator.source == "fred":
-        name, fetch = f"fred_{indicator.key}", lambda: prices.fetch_fred(indicator.key)
+        return demo.series(key), None
+    if source == "fred":
+        data, problem = store.load(f"fred_{key}", lambda: prices.fetch_fred(key))
     else:
-        name, fetch = indicator.source, _SHARED[indicator.source]
-    data, problem = store.load(name, fetch)
-    points = [(d, v) for d, v in (data or {}).get(indicator.key, [])]
-    return points, problem
+        data, problem = store.load(source, _SHARED[source])
+    return [(d, v) for d, v in (data or {}).get(key, [])], problem
 
 
-def load_all() -> tuple[dict[str, Points], list[str]]:
-    direct = [i for i in CATALOG if i.source != "derived"]
+def _needed(ids: list[str]) -> dict[str, tuple[str, str]]:
+    """The downloads behind some indicators, as {name: (source, key)}."""
+    out: dict[str, tuple[str, str]] = {}
+    for id_ in ids:
+        if id_ in _DERIVED:
+            out |= _needed(list(_DERIVED[id_][0]))
+        elif id_.startswith("fred:"):
+            out[id_] = ("fred", id_.removeprefix("fred:"))
+        else:
+            out[id_] = (BY_ID[id_].source, BY_ID[id_].key)
+    return out
+
+
+def fred_codes() -> list[str]:
+    needed = _needed([i.id for i in CATALOG]).values()
+    return sorted({key for source, key in needed if source == "fred"})
+
+
+def load(ids: list[str]) -> tuple[dict[str, Points], list[str]]:
+    needed = _needed(ids)
     with ThreadPoolExecutor(6) as pool:
-        results = list(pool.map(_download, direct))
-    series = {i.id: points for i, (points, _) in zip(direct, results, strict=True)}
+        results = list(pool.map(lambda job: _download(*job), needed.values()))
+    series = {name: points for name, (points, _) in zip(needed, results, strict=True)}
     problems = list(dict.fromkeys(p for _, p in results if p))
-    for id_, (left, right, formula) in _DERIVED.items():
-        series[id_] = analytics.combine(series[left], series[right], formula)
+    for id_, (inputs, formula) in _DERIVED.items():
+        if all(name in series for name in inputs):
+            series[id_] = formula(*(series[name] for name in inputs))
     return series, problems
 
 
 def _describe(indicator: Indicator, points: Points) -> dict:
     out = {
         "id": indicator.id, "name": indicator.name, "group": indicator.group,
+        "page": PAGE_OF[indicator.group],
         "unit": indicator.unit, "decimals": indicator.decimals, "change": indicator.change,
         "why": indicator.why, "source": SOURCE_NAMES[indicator.source], "key": indicator.key,
         "value": None, "as_of": None, "late": False, "changes": {}, "z": None,
@@ -67,25 +101,31 @@ def _describe(indicator: Indicator, points: Points) -> dict:
     return out
 
 
-def _signals(series: dict[str, Points]) -> list[dict]:
-    s, found = series, []
-    if s["spx"] and s["ust10"] and s["hy"]:
-        found.append(analytics.regime(s["spx"], s["ust10"], s["hy"]))
-    if s["spx"] and s["hy"]:
-        found.append(analytics.credit_signal(s["spx"], s["hy"]))
-    if s["vix_ratio"]:
-        found.append(analytics.volatility_signal(s["vix_ratio"]))
-    if s["ust2"] and s["ust10"]:
-        found.append(analytics.curve_signal(s["ust2"], s["ust10"]))
+def _signals(s: dict[str, Points]) -> list[dict]:
+    """Each rule runs only when every series it reads has data."""
+    a = analytics
+    sectors = {BY_ID[i].name: s[i] for i in (i.id for i in CATALOG if i.group == "sectors")}
+    rules = [
+        (("spx", "ust10", "hy"), a.regime),
+        (("spx", "small_rel", "equal_rel"), a.breadth_signal),
+        (tuple(i.id for i in CATALOG if i.group == "sectors"), lambda *_: a.sector_signal(
+            sectors, [BY_ID[i].name for i in _CYCLICAL], [BY_ID[i].name for i in _DEFENSIVE])),
+        (("spx", "hy"), a.credit_signal),
+        (("vix_ratio",), a.volatility_signal),
+        (("vix", "rv21"), a.premium_signal),
+        (("ust2", "ust10"), a.curve_signal),
+        (("real10", "be10"), a.ten_year_signal),
+    ]
+    found = [rule(*(s[i] for i in ids)) for ids, rule in rules if all(s[i] for i in ids)]
     return [f for f in found if f]
 
 
 def dashboard() -> dict:
-    series, problems = load_all()
+    series, problems = load([i.id for i in CATALOG])
     return {
         "generated_at": datetime.now(UTC).isoformat(),
         "demo": config.DEMO,
-        "groups": [{"id": k, "name": v} for k, v in GROUPS.items()],
+        "pages": PAGES,
         "indicators": [_describe(i, series[i.id]) for i in CATALOG],
         "signals": _signals(series),
         "problems": problems,
@@ -100,11 +140,6 @@ def news() -> dict:
 
 
 def history(id_: str, days: int) -> dict:
-    indicator = BY_ID[id_]
-    if id_ in _DERIVED:
-        left, right, formula = _DERIVED[id_]
-        points = analytics.combine(_download(BY_ID[left])[0], _download(BY_ID[right])[0], formula)
-    else:
-        points = _download(indicator)[0]
+    points = load([id_])[0][id_]
     start = (date.today() - timedelta(days=days)).isoformat()
     return {"id": id_, "points": [p for p in points if p[0] >= start]}

@@ -58,7 +58,7 @@ def _feed(link="https://www.ft.com/content/abc"):
 def test_ft_items_are_cleaned_and_tagged():
     [item] = ft.parse_feed(_feed(), "Markets")
     assert item["title"] == "Gilt yields jump"
-    assert item["topics"] == ["rates", "fx"]
+    assert item["topics"] == ["rates"]
     assert item["published"] == "2026-12-22T09:00:00+00:00"
 
 

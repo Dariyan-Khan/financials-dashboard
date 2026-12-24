@@ -13,11 +13,15 @@ _SHAPE = {
     "BAMLC0A0CM": (.95, .012), "BAMLHE00EHYIOAS": (3.4, .014), "USD": (1.1, .004),
     "USD / GBP": (1.3, .004), "JPY / USD": (150, .005), "DTWEXBGS": (121, .003),
     "DCOILBRENTEU": (75, .018), "CBBTCUSD": (70000, .025),
+    "CBETHUSD": (3500, .032), "DJIA": (39000, .008), "NASDAQSOX": (5000, .02),
+    "DCOILWTICO": (71, .019), "DHHNGSP": (3, .035), "VXNCLS": (21, .05),
+    "OVXCLS": (35, .04), "GVZCLS": (18, .04), "T5YIE": (2.4, .01), "T5YIFR": (2.3, .006),
+    "NASDAQNETR": (7000, .0095), "NASDAQXNDX": (22000, .0095),
 }
 
 
 def series(key: str) -> list[tuple[str, float]]:
-    level, daily = _SHAPE[key]
+    level, daily = _SHAPE.get(key, (1500, .01))
     rng = random.Random(key)
     day, end, drift, out = date.today() - timedelta(days=1095), date.today(), 0.0, []
     while day < end:
@@ -35,8 +39,8 @@ def news() -> list[dict]:
              "url": "https://www.ft.com/markets", "section": "Demo",
              "published": (now - timedelta(hours=n * 3 + 1)).isoformat(), "topics": [group]}
             for n, (topic, group) in enumerate([
-                ("bond yields", "rates"), ("share prices", "equities"), ("the dollar", "fx"),
-                ("oil", "commodities"), ("corporate debt", "credit"),
-                ("market swings", "volatility")])]
+                ("bond yields", "rates"), ("share prices", "equities"), ("the dollar", "rates"),
+                ("oil", "commodities"), ("corporate debt", "equities"),
+                ("bitcoin", "crypto")])]
 
 

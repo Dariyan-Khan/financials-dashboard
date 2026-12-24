@@ -7,14 +7,34 @@ from typing import Literal
 # basis points, ratios and volatility indices in their own points.
 Change = Literal["pct", "bp", "pts"]
 
-GROUPS = {
-    "equities": "Equities",
-    "volatility": "Volatility",
-    "rates": "Rates",
-    "credit": "Credit",
-    "fx": "Currencies",
-    "commodities": "Commodities and crypto",
-}
+# The dashboard's pages, and the groups of indicators on each. The Digest draws
+# on all of them, so it has no groups of its own.
+PAGES = [
+    {"id": "digest", "name": "Digest", "groups": []},
+    {"id": "equities", "name": "Equities", "groups": [
+        {"id": "indices", "name": "US indices"},
+        {"id": "sectors", "name": "US sectors"},
+        {"id": "themes", "name": "Industries to watch"},
+        {"id": "breadth", "name": "Breadth"},
+        {"id": "regions", "name": "Rest of the world"},
+        {"id": "volatility", "name": "Volatility"},
+        {"id": "credit", "name": "Credit, as a cross-check"},
+    ]},
+    {"id": "commodities", "name": "Commodities", "groups": [
+        {"id": "energy", "name": "Energy"},
+        {"id": "metals", "name": "Precious metals"},
+    ]},
+    {"id": "rates", "name": "Rates & inflation", "groups": [
+        {"id": "yields", "name": "Government yields"},
+        {"id": "inflation", "name": "Real yields and expected inflation"},
+        {"id": "policy", "name": "Overnight rates"},
+        {"id": "fx", "name": "Currencies"},
+    ]},
+    {"id": "crypto", "name": "Crypto", "groups": [
+        {"id": "coins", "name": "Coins"},
+    ]},
+]
+PAGE_OF = {g["id"]: p["id"] for p in PAGES for g in p["groups"]}
 
 
 @dataclass(frozen=True)
@@ -36,13 +56,74 @@ class Indicator:
 
 CATALOG: list[Indicator] = [
     # Equities
-    Indicator("spx", "S&P 500", "equities", "pct", "fred", "SP500",
+    Indicator("spx", "S&P 500", "indices", "pct", "fred", "SP500",
               "US large caps, the default read on risk appetite."),
-    Indicator("ndx", "Nasdaq 100", "equities", "pct", "fred", "NASDAQ100",
+    Indicator("ndx", "Nasdaq 100", "indices", "pct", "fred", "NASDAQ100",
               "Mega-cap tech. Sensitive to real yields as well as earnings."),
-    Indicator("nky", "Nikkei 225", "equities", "pct", "fred", "NIKKEI225",
+    Indicator("dow", "Dow Jones", "indices", "pct", "fred", "DJIA",
+              "Thirty large US companies, weighted by share price."),
+    Indicator("small", "US small caps", "indices", "pct", "fred", "NASDAQNQUSS",
+              "Nasdaq's small-cap index, a stand-in for the Russell 2000. Sensitive to "
+              "US growth and borrowing costs."),
+    # Sectors: Nasdaq's US Benchmark indices, which follow the ICB sectors
+    Indicator("tech", "Technology", "sectors", "pct", "fred", "NASDAQNQUSB10",
+              "Cyclical. The largest sector, so it often decides the index."),
+    Indicator("telecom", "Telecoms", "sectors", "pct", "fred", "NASDAQNQUSB15",
+              "Phone and network companies. Not the same as Communication Services, "
+              "which also holds Alphabet and Meta."),
+    Indicator("health", "Health care", "sectors", "pct", "fred", "NASDAQNQUSB20",
+              "Defensive. Moves on drug pricing and trial results as well as the market."),
+    Indicator("financials", "Financials", "sectors", "pct", "fred", "NASDAQNQUSB30",
+              "Cyclical. Banks tend to like a steeper yield curve."),
+    Indicator("realestate", "Real estate", "sectors", "pct", "fred", "NASDAQNQUSB35",
+              "Rate-sensitive: higher long yields usually hurt."),
+    Indicator("discretionary", "Consumer discretionary", "sectors", "pct", "fred",
+              "NASDAQNQUSB40", "Cyclical. Things people buy when they feel well off."),
+    Indicator("staples", "Consumer staples", "sectors", "pct", "fred", "NASDAQNQUSB45",
+              "Defensive. Things people buy whatever happens."),
+    Indicator("industrials", "Industrials", "sectors", "pct", "fred", "NASDAQNQUSB50",
+              "Cyclical. Follows business investment and global trade."),
+    Indicator("materials", "Basic materials", "sectors", "pct", "fred", "NASDAQNQUSB55",
+              "Cyclical. Follows metals prices and demand from China."),
+    Indicator("energyeq", "Energy shares", "sectors", "pct", "fred", "NASDAQNQUSB60",
+              "Follows oil and gas prices more than the wider market."),
+    Indicator("utilities", "Utilities", "sectors", "pct", "fred", "NASDAQNQUSB65",
+              "Defensive and rate-sensitive, with some demand from data centres."),
+    # Industries
+    Indicator("semis", "Semiconductors", "themes", "pct", "fred", "NASDAQSOX",
+              "The PHLX index. Often leads technology in both directions."),
+    Indicator("biotech", "Biotech", "themes", "pct", "fred", "NASDAQNBI",
+              "The Nasdaq Biotechnology index. Risky and sensitive to rates."),
+    Indicator("transports", "Transports", "themes", "pct", "fred", "DJTA",
+              "Airlines, rail and freight. An early read on the economy."),
+    # Breadth: rising means the rally is spreading
+    Indicator("small_rel", "Small caps / S&P 500", "breadth", "pct", "derived",
+              "small / spx * 100", "Rising means smaller companies are beating the giants.",
+              rank=False),
+    Indicator("equal_rel", "Equal weight / Nasdaq 100", "breadth", "pct", "derived",
+              "NASDAQNETR / NASDAQXNDX * 100",
+              "The average Nasdaq 100 stock against the index, with dividends. Falling "
+              "means a few giants are doing the work.", rank=False),
+    # Rest of the world
+    Indicator("nky", "Nikkei 225", "regions", "pct", "fred", "NIKKEI225",
               "Japanese exporters. A weaker yen usually helps."),
+    Indicator("europe", "Europe", "regions", "pct", "fred", "NASDAQNQEU",
+              "Nasdaq's Europe index, in dollars, so it moves with currencies too."),
+    Indicator("uk", "UK", "regions", "pct", "fred", "NASDAQNQGB",
+              "Nasdaq's UK index, in dollars. It will not match the FTSE 100."),
+    Indicator("china", "China, US-listed", "regions", "pct", "fred", "NASDAQHXC",
+              "The Golden Dragon index of Chinese companies listed in New York."),
+    Indicator("em", "Emerging markets", "regions", "pct", "fred", "NASDAQNQEM",
+              "Nasdaq's emerging markets index, in dollars."),
     # Volatility
+    Indicator("vxn", "Nasdaq 100 volatility", "volatility", "pts", "fred", "VXNCLS",
+              "VXN: the VIX of the Nasdaq 100."),
+    Indicator("rv21", "S&P 500 realised volatility", "volatility", "pts", "derived",
+              "21-day, annualised", "How much the index has actually moved over the past "
+              "month, on the same scale as VIX.", rank=False),
+    Indicator("vrp", "VIX minus realised", "volatility", "pts", "derived", "vix - rv21",
+              "Usually positive. High means options cost a lot for how calm the market has "
+              "been, and below zero means it is moving more than VIX implies.", rank=False),
     Indicator("vix", "VIX", "volatility", "pts", "fred", "VIXCLS",
               "One-month implied volatility on the S&P 500."),
     Indicator("vix3m", "VIX3M", "volatility", "pts", "fred", "VXVCLS",
@@ -51,23 +132,28 @@ CATALOG: list[Indicator] = [
               "Above 1, near-term fear exceeds medium-term fear: a stress signal.",
               rank=False),
     # Rates
-    Indicator("ust2", "US 2-year", "rates", "bp", "fred", "DGS2",
+    Indicator("ust2", "US 2-year", "yields", "bp", "fred", "DGS2",
               "Tracks where the market expects Fed policy to go.", "%"),
-    Indicator("ust10", "US 10-year", "rates", "bp", "fred", "DGS10",
+    Indicator("ust10", "US 10-year", "yields", "bp", "fred", "DGS10",
               "Growth, inflation and term premium in one number.", "%"),
-    Indicator("us2s10s", "US 2s10s curve", "rates", "bp", "derived", "(ust10 - ust2) * 100",
+    Indicator("us2s10s", "US 2s10s curve", "yields", "bp", "derived", "(ust10 - ust2) * 100",
               "Below zero, the curve is inverted.", "bp", 0),
-    Indicator("real10", "US 10-year real yield", "rates", "bp", "fred", "DFII10",
+    Indicator("real10", "US 10-year real yield", "inflation", "bp", "fred", "DFII10",
               "The TIPS yield. A main driver of gold and long-duration tech.", "%"),
-    Indicator("be10", "US 10-year breakeven", "rates", "bp", "fred", "T10YIE",
+    Indicator("be5", "US 5-year breakeven", "inflation", "bp", "fred", "T5YIE",
+              "Inflation priced over five years. Reacts to oil more than the 10-year.", "%"),
+    Indicator("fwd5", "US 5y5y inflation", "inflation", "bp", "fred", "T5YIFR",
+              "Inflation priced for the five years that start in five years. The Fed "
+              "watches it for signs that people doubt its target.", "%"),
+    Indicator("be10", "US 10-year breakeven", "inflation", "bp", "fred", "T10YIE",
               "Inflation the bond market is pricing over ten years.", "%"),
-    Indicator("gilt10", "UK 10-year gilt", "rates", "bp", "boe", "IUDMNPY",
+    Indicator("gilt10", "UK 10-year gilt", "yields", "bp", "boe", "IUDMNPY",
               "Par yield from the Bank of England. Watch it around fiscal events.", "%", 2, 7),
-    Indicator("bund10", "German 10-year Bund", "rates", "bp", "bundesbank", "WT1010",
+    Indicator("bund10", "German 10-year Bund", "yields", "bp", "bundesbank", "WT1010",
               "The euro area's benchmark yield, from the Bundesbank.", "%"),
-    Indicator("fedfunds", "Fed funds", "rates", "bp", "fred", "DFF",
+    Indicator("fedfunds", "Fed funds", "policy", "bp", "fred", "DFF",
               "The effective overnight rate the Fed steers.", "%", 2, 7, False),
-    Indicator("sonia", "SONIA", "rates", "bp", "boe", "IUDSOIA",
+    Indicator("sonia", "SONIA", "policy", "bp", "boe", "IUDSOIA",
               "The sterling overnight rate, which follows Bank Rate.", "%", 2, 7, False),
     # Credit
     Indicator("hy", "US high yield spread", "credit", "bp", "fred", "BAMLH0A0HYM2",
@@ -87,10 +173,26 @@ CATALOG: list[Indicator] = [
               "The Fed's trade-weighted dollar, published weekly. Not the same as DXY.",
               "", 2, 12),
     # Commodities and crypto
-    Indicator("brent", "Brent crude", "commodities", "pct", "fred", "DCOILBRENTEU",
+    Indicator("brent", "Brent crude", "energy", "pct", "fred", "DCOILBRENTEU",
               "Spot price in dollars a barrel. Published about a week late.", "", 2, 12),
-    Indicator("btc", "Bitcoin", "commodities", "pct", "fred", "CBBTCUSD",
+    Indicator("wti", "WTI crude", "energy", "pct", "fred", "DCOILWTICO",
+              "The US benchmark, in dollars a barrel. Published about a week late.", "", 2, 12),
+    Indicator("natgas", "US natural gas", "energy", "pct", "fred", "DHHNGSP",
+              "Henry Hub spot price. Driven by weather, so big moves are normal. "
+              "Published about a week late.", "", 2, 12),
+    Indicator("ovx", "Oil volatility", "energy", "pts", "fred", "OVXCLS",
+              "OVX: the VIX of crude oil."),
+    Indicator("miners", "Gold and silver miners", "metals", "pct", "fred", "NASDAQXAU",
+              "Shares, not metal: they usually move with gold, but by more. No free "
+              "official source gives a daily gold price."),
+    Indicator("gvz", "Gold volatility", "metals", "pts", "fred", "GVZCLS",
+              "GVZ: the VIX of gold. It says how nervous the gold market is, not which way."),
+    Indicator("btc", "Bitcoin", "coins", "pct", "fred", "CBBTCUSD",
               "Coinbase price in dollars. A gauge of speculative appetite.", "", 0),
+    Indicator("eth", "Ether", "coins", "pct", "fred", "CBETHUSD",
+              "Coinbase price in dollars.", "", 0),
+    Indicator("ethbtc", "Ether / Bitcoin", "coins", "pct", "derived", "eth / btc",
+              "Rising usually means crypto investors are taking more risk.", "", 4, rank=False),
 ]
 
 BY_ID = {i.id: i for i in CATALOG}

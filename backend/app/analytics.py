@@ -1,5 +1,6 @@
 """The arithmetic: changes, how unusual a move is, and what the moves say."""
 
+import math
 import statistics
 from bisect import bisect_right
 from datetime import date, timedelta
@@ -62,6 +63,14 @@ def unusualness(points: Points, change: str) -> float | None:
     return moves[-1] / spread if spread > 1e-9 else None
 
 
+def realised_volatility(points: Points, days: int = 21) -> Points:
+    """Annualised volatility of daily returns, in percent like VIX."""
+    returns = [(b[0], math.log(b[1] / a[1])) for a, b in zip(points, points[1:], strict=False)]
+    return [(returns[n][0],
+             statistics.stdev(r for _, r in returns[n - days + 1:n + 1]) * math.sqrt(252) * 100)
+            for n in range(days - 1, len(returns))]
+
+
 def year_range(points: Points) -> dict | None:
     start = (date.fromisoformat(points[-1][0]) - timedelta(days=365)).isoformat()
     values = [v for d, v in points if d >= start]
@@ -73,22 +82,24 @@ def year_range(points: Points) -> dict | None:
 
 # --- Signals ------------------------------------------------------------
 
-def _signal(id_: str, level: str, title: str, detail: str, as_of: str) -> dict:
+def _signal(id_: str, level: str, title: str, detail: str, as_of: str,
+            page: str = "equities") -> dict:
     detail = detail.replace(" -", " \u2212")  # a true minus sign, to match the page
-    return {"id": id_, "level": level, "title": title, "detail": detail, "as_of": as_of}
+    return {"id": id_, "level": level, "title": title, "detail": detail, "as_of": as_of,
+            "page": page}
 
 
-def _week(series: list[Points]) -> tuple[str, list[tuple[float, float]]] | None:
-    """(before, now) for each series over the last five sessions they share."""
+def _window(series: list[Points], days: int = 5) -> tuple[str, list[tuple[float, float]]] | None:
+    """(before, now) for each series over the last sessions they share."""
     shared = sorted(set.intersection(*(set(d for d, _ in s) for s in series)))
-    if len(shared) < 6:
+    if len(shared) <= days:
         return None
-    start, end = shared[-6], shared[-1]
+    start, end = shared[-days - 1], shared[-1]
     return end, [(dict(s)[start], dict(s)[end]) for s in series]
 
 
 def regime(spx: Points, ust10: Points, hy: Points) -> dict | None:
-    week = _week([spx, ust10, hy])
+    week = _window([spx, ust10, hy])
     if not week:
         return None
     end, ((s0, s1), (y0, y1), (h0, h1)) = week
@@ -138,7 +149,7 @@ def credit_signal(spx: Points, hy: Points) -> dict | None:
 
 
 def curve_signal(ust2: Points, ust10: Points) -> dict | None:
-    week = _week([ust2, ust10])
+    week = _window([ust2, ust10])
     if not week:
         return None
     end, ((a0, a1), (b0, b1)) = week
@@ -153,4 +164,74 @@ def curve_signal(ust2: Points, ust10: Points) -> dict | None:
     state = "inverted" if slope < 0 else "upward sloping"
     return _signal("curve", "warn" if slope < 0 else "info", name,
                    f"Over five sessions: 2-year {two:+.0f}bp, 10-year {ten:+.0f}bp. "
-                   f"2s10s is {slope:.0f}bp, {state}.", end)
+                   f"2s10s is {slope:.0f}bp, {state}.", end, "rates")
+
+
+def ten_year_signal(real: Points, breakeven: Points) -> dict | None:
+    """Split the 10-year's move into real yield and expected inflation."""
+    week = _window([real, breakeven])
+    if not week:
+        return None
+    end, ((r0, r1), (b0, b1)) = week
+    r, b = (r1 - r0) * 100, (b1 - b0) * 100
+    if abs(r + b) < 5 and max(abs(r), abs(b)) < 5:
+        name = "10-year yield is little changed"
+    elif r * b < 0 and min(abs(r), abs(b)) > max(abs(r), abs(b)) / 2:
+        name = "Real yields and inflation are pulling apart"
+    else:
+        name = ("Real yields" if abs(r) >= abs(b) else "Inflation expectations") + \
+            " are driving the 10-year"
+    return _signal("tenyear", "info", name,
+                   f"Over five sessions: real yield {r:+.0f}bp, breakeven {b:+.0f}bp.",
+                   end, "rates")
+
+
+def breadth_signal(spx: Points, small_rel: Points, equal_rel: Points) -> dict | None:
+    month = _window([spx, small_rel, equal_rel], 21)
+    if not month:
+        return None
+    end, pairs = month
+    stocks, small, equal = ((b / a - 1) * 100 for a, b in pairs)
+    facts = (f"Over 21 sessions: S&P 500 {stocks:+.1f}%, small caps against it {small:+.1f}%, "
+             f"average Nasdaq 100 stock against its index {equal:+.1f}%.")
+    if small <= -1 and equal <= -1:
+        if stocks > 0:
+            return _signal("breadth", "warn", "The rally is narrow", facts, end)
+        return _signal("breadth", "info", "Smaller stocks are falling hardest", facts, end)
+    if small >= 1 and equal >= 1:
+        name = "The rally is broad" if stocks > 0 else "The giants are falling hardest"
+        return _signal("breadth", "info", name, facts, end)
+    return _signal("breadth", "info", "No clear size leadership", facts, end)
+
+
+def sector_signal(sectors: dict[str, Points], cyclical: list[str],
+                  defensive: list[str]) -> dict | None:
+    week = _window(list(sectors.values()))
+    if not week:
+        return None
+    end, pairs = week
+    moved = {n: (b / a - 1) * 100 for n, (a, b) in zip(sectors, pairs, strict=True)}
+    gap = statistics.mean(moved[n] for n in cyclical) - statistics.mean(
+        moved[n] for n in defensive)
+    best, worst = max(moved, key=moved.get), min(moved, key=moved.get)
+    facts = (f"Over five sessions: cyclicals minus defensives {gap:+.1f} points. "
+             f"Best: {best} {moved[best]:+.1f}%. Worst: {worst} {moved[worst]:+.1f}%.")
+    if gap >= 1:
+        return _signal("sectors", "info", "Cyclicals are leading", facts, end)
+    if gap <= -1:
+        return _signal("sectors", "warn", "Defensives are leading", facts, end)
+    return _signal("sectors", "info", "No clear sector rotation", facts, end)
+
+
+def premium_signal(vix: Points, realised: Points) -> dict | None:
+    shared = combine(vix, realised, lambda a, b: (a, b))
+    if not shared:
+        return None
+    end, (implied, actual) = shared[-1]
+    facts = f"VIX is {implied:.1f} and the past month's realised volatility is {actual:.1f}."
+    if actual > implied:
+        return _signal("premium", "warn", "The market is moving more than VIX implies", facts, end)
+    if implied - actual >= 6:
+        return _signal("premium", "info", "Options look expensive against recent moves",
+                       facts, end)
+    return _signal("premium", "info", "Options look normally priced", facts, end)

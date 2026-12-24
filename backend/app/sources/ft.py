@@ -21,16 +21,17 @@ FEEDS = {
     "Companies": "https://www.ft.com/companies?format=rss",
 }
 
-# Words that tie a headline to a group of indicators.
+# Words that tie a headline to a page of the dashboard.
 TOPICS = {
-    "equities": r"stocks?|shares|equit(?:y|ies)|s&p|nasdaq|nikkei|ftse|wall street|ipos?|earnings",
-    "volatility": r"volatility|vix|sell-?off|turmoil|hedg(?:e|ing)",
+    "equities": (r"stocks?|shares|equit(?:y|ies)|s&p|nasdaq|nikkei|ftse|wall street|ipos?|"
+                 r"earnings|profits?|chipmakers?|volatility|vix|sell-?off|hedg(?:e|ing)|"
+                 r"credit|junk|high[- ]yield|leveraged loans?|defaults?"),
+    "commodities": r"oil|brent|opec|gold|silver|copper|metals?|commodit(?:y|ies)|gas|miners?",
     "rates": (r"fed|federal reserve|treasur(?:y|ies)|gilts?|bunds?|yields?|bonds?|inflation|"
               r"interest rates?|rate (?:cuts?|rises?|hikes?)|ecb|bank of england|boe|"
-              r"bank of japan|boj|central banks?"),
-    "credit": r"credit|junk|high[- ]yield|leveraged loans?|defaults?|corporate debt|spreads?",
-    "fx": r"dollar|sterling|yen|euro|renminbi|currenc(?:y|ies)|forex",
-    "commodities": r"oil|brent|opec|gold|copper|metals?|commodit(?:y|ies)|gas|bitcoin|crypto",
+              r"bank of japan|boj|central banks?|dollar|sterling|yen|euro|renminbi|"
+              r"currenc(?:y|ies)|forex"),
+    "crypto": r"bitcoin|crypto(?:currenc(?:y|ies))?|ether(?:eum)?|stablecoins?|coinbase",
 }
 _TOPICS = {k: re.compile(rf"(?<!\w)(?:{v})(?!\w)", re.I) for k, v in TOPICS.items()}
 
