@@ -12,3 +12,4 @@ backend/.cache/
 .env.*
 !.env.example
 .DS_Store
+frontend/build.log

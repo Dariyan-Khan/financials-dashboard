@@ -1,0 +1,69 @@
+#!/bin/bash
+# Starts the dashboard and opens it. Run ./start.command, or double-click it on a Mac.
+#   --phone   also let phones on the same Wi-Fi open it (home networks only)
+cd "$(dirname "$0")" || exit 1
+
+API_PORT=8210
+WEB_PORT=3210
+HOST=127.0.0.1
+[ "$1" = "--phone" ] && HOST=0.0.0.0
+
+fail() { echo; echo "$1"; exit 1; }
+busy() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
+
+# Double-clicking skips the shell settings that put these on the path.
+export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+if ! command -v node >/dev/null && [ -s "$HOME/.nvm/nvm.sh" ]; then . "$HOME/.nvm/nvm.sh"; fi
+
+command -v node >/dev/null || fail "Node.js is missing. Install version 22 from https://nodejs.org, then run this again."
+node -e 'process.exit(+process.versions.node.split(".")[0] >= 22 ? 0 : 1)' \
+  || fail "Node.js $(node -v) is too old. Install version 22 or later, then run this again."
+for port in $API_PORT $WEB_PORT; do
+  busy "$port" && fail "Port $port is already in use. The dashboard may already be running: http://localhost:$WEB_PORT"
+done
+
+echo "1/3  Setting up Python"
+if [ ! -x backend/.venv/bin/uvicorn ]; then
+  python=""
+  for candidate in python3.13 python3.12 python3.11 python3.14 python3; do
+    if "$candidate" -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null; then
+      python="$candidate"; break
+    fi
+  done
+  if [ -n "$python" ]; then
+    "$python" -m venv --clear backend/.venv \
+      && backend/.venv/bin/python -m pip install -q --disable-pip-version-check -r backend/requirements.txt \
+      || fail "Python packages could not be installed."
+  elif command -v uv >/dev/null; then
+    uv venv -q --clear --python 3.13 backend/.venv \
+      && uv pip install -q -p backend/.venv -r backend/requirements.txt \
+      || fail "Python packages could not be installed."
+  else
+    fail "Python 3.11 or later is missing. Install it from https://www.python.org/downloads, then run this again."
+  fi
+fi
+
+echo "2/3  Building the page"
+export NEXT_TELEMETRY_DISABLED=1 API_URL="http://127.0.0.1:$API_PORT"
+(cd frontend && npm ci --no-audit --no-fund --loglevel=error && npm run build >build.log 2>&1) \
+  || fail "The page could not be built. Details may be in frontend/build.log."
+
+echo "3/3  Starting"
+stop() { trap - EXIT INT TERM HUP; kill $api $web 2>/dev/null; wait 2>/dev/null; echo "Stopped."; exit 0; }
+trap stop EXIT INT TERM HUP
+(cd backend && exec .venv/bin/uvicorn app.main:app --port $API_PORT --log-level warning) & api=$!
+(cd frontend && exec node node_modules/next/dist/bin/next start -H $HOST -p $WEB_PORT >/dev/null) & web=$!
+for _ in $(seq 60); do busy $API_PORT && busy $WEB_PORT && break; sleep 0.5; done
+busy $API_PORT && busy $WEB_PORT || fail "The servers did not start."
+
+echo
+echo "On this computer:  http://localhost:$WEB_PORT"
+if [ "$HOST" = 0.0.0.0 ]; then
+  address=$(ipconfig getifaddr en0 2>/dev/null || hostname -I 2>/dev/null | cut -d' ' -f1)
+  echo "On your phone:     http://${address:-this-computer}:$WEB_PORT  (same Wi-Fi)"
+fi
+echo "Keep this window open. Press Control-C to stop."
+command -v open >/dev/null && open "http://localhost:$WEB_PORT"
+
+while kill -0 $api 2>/dev/null && kill -0 $web 2>/dev/null; do sleep 2; done
+echo "One of the servers stopped unexpectedly."

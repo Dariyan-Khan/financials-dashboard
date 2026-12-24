@@ -9,7 +9,15 @@ A daily markets dashboard: what moved, how unusual each move was, what the moves
 
 ## Run it
 
-You need Python 3.12 or later and Node 22 or later. No API keys are needed.
+You need Python 3.11 or later and Node 22 or later. No API keys are needed.
+
+```bash
+./start.command
+```
+
+This installs what it needs, starts both servers and opens http://localhost:3210. Add `--phone` to open it from a phone on the same Wi-Fi. That lets anyone on the network open it, so use it at home only.
+
+### For development
 
 ```bash
 # Terminal 1
