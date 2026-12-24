@@ -4,13 +4,17 @@ import type { Indicator } from "@/lib/types";
 const COUNT = 8;
 
 /** Ranks the latest daily moves by how unusual each is for that market. */
-export function Movers({ indicators, onSelect }: {
+export function Movers({ indicators, perPage = COUNT, onSelect }: {
   indicators: Indicator[];
+  /** The most rows any one page may take, so that eleven sectors cannot fill the list. */
+  perPage?: number;
   onSelect: (id: string) => void;
 }) {
   const ranked = indicators
     .filter((i): i is Indicator & { z: number } => i.z != null)
     .sort((a, b) => Math.abs(b.z) - Math.abs(a.z))
+    .filter((i, n, sorted) =>
+      sorted.slice(0, n).filter((other) => other.page === i.page).length < perPage)
     .slice(0, COUNT);
   const limit = Math.max(2, ...ranked.map((i) => Math.abs(i.z)));
 
@@ -19,7 +23,7 @@ export function Movers({ indicators, onSelect }: {
       <h2 id="movers-heading">What moved most</h2>
       <p className="muted">
         Latest daily move against a typical day for that market over the past year. 2× is unusual,
-        3× is rare.
+        3× is rare.{perPage < COUNT && ` At most ${perPage} from each page.`}
       </p>
       {ranked.length === 0 && <p className="empty">No up-to-date series to rank yet.</p>}
       <ol className="movers">

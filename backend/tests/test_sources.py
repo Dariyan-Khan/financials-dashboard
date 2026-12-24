@@ -9,6 +9,13 @@ def test_fred_skips_holidays():
     assert prices.parse_fred(raw, "DGS10") == [("2026-12-23", 4.10), ("2026-12-28", 4.15)]
 
 
+def test_holiday_repeats_are_dropped_from_nasdaq_indices_only():
+    rows = "\n2026-12-24,10\n2026-12-25,10\n2026-12-28,11\n"
+    sector = prices.parse_fred(f"observation_date,NASDAQNQUSB10{rows}".encode(), "NASDAQNQUSB10")
+    assert [d for d, _ in sector] == ["2026-12-24", "2026-12-28"]
+    assert len(prices.parse_fred(f"observation_date,DFF{rows}".encode(), "DFF")) == 3
+
+
 def test_fred_rejects_a_page_that_is_not_a_table():
     with pytest.raises(SourceError):
         prices.parse_fred(b"<html>Too many requests</html>", "DGS10")
@@ -36,9 +43,17 @@ def test_ecb_rates_become_market_pairs(monkeypatch):
     assert out["JPY / USD"] == [("2026-12-22", pytest.approx(150))]
 
 
-def test_ecb_yield_curve():
-    raw = b"KEY,TIME_PERIOD,OBS_VALUE\nYC,2026-12-18,2.9\nYC,2026-12-17,2.8\n"
-    assert prices.parse_ecb_yc(raw)["SR_10Y"] == [("2026-12-17", 2.8), ("2026-12-18", 2.9)]
+@pytest.mark.parametrize("raw", [
+    b'"";WT1010\n"";Daily yield\n2026-12-18;2,85;\n2026-12-19;.;No value\n2026-12-22;2,9;\n',
+    b'"",WT1010\nunit,PERCENT\n2026-12-18,2.85,\n2026-12-19,.,No value\n2026-12-22,2.9,\n',
+])
+def test_bundesbank_reads_german_and_english_layouts(raw):
+    assert prices.parse_bundesbank(raw)["WT1010"] == [("2026-12-18", 2.85), ("2026-12-22", 2.9)]
+
+
+def test_bundesbank_rejects_a_page_that_is_not_a_table():
+    with pytest.raises(SourceError):
+        prices.parse_bundesbank(b"<html>Error</html>")
 
 
 def _feed(link="https://www.ft.com/content/abc"):
@@ -50,7 +65,7 @@ def _feed(link="https://www.ft.com/content/abc"):
 def test_ft_items_are_cleaned_and_tagged():
     [item] = ft.parse_feed(_feed(), "Markets")
     assert item["title"] == "Gilt yields jump"
-    assert item["topics"] == ["rates", "fx"]
+    assert item["topics"] == ["rates"]
     assert item["published"] == "2026-12-22T09:00:00+00:00"
 
 

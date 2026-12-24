@@ -77,3 +77,49 @@ def test_curve_moves(two, ten, name):
 def test_inverted_volatility_curve_warns():
     assert a.volatility_signal(days([0.9, 1.1]))["level"] == "warn"
     assert a.volatility_signal(days([1.1, 0.9]))["level"] == "info"
+
+
+def test_realised_volatility_is_annualised():
+    values = [100.0]
+    for n in range(60):
+        values.append(values[-1] * (1.01 if n % 2 else 1 / 1.01))
+    out = a.realised_volatility(days(values))
+    assert len(out) == 60 - 20
+    assert out[-1][0] == "2026-12-22"
+    assert out[-1][1] == pytest.approx(16.2, abs=0.2)  # 1% a day is about 16 a year
+
+
+@pytest.mark.parametrize(("real", "be", "name"), [
+    (0.10, 0.02, "Real yields are driving the 10-year"),
+    (0.02, 0.10, "Inflation expectations are driving the 10-year"),
+    (0.10, -0.09, "Real yields and inflation are pulling apart"),
+    (0.01, 0.01, "10-year yield is little changed")])
+def test_ten_year_split(real, be, name):
+    result = a.ten_year_signal(days([2.0] * 5 + [2 + real]), days([2.3] * 5 + [2.3 + be]))
+    assert result["title"] == name
+
+
+@pytest.mark.parametrize(("spx", "rel", "name", "level"), [
+    (105, 98, "The rally is narrow", "warn"), (105, 102, "The rally is broad", "info"),
+    (95, 102, "The giants are falling hardest", "info"),
+    (95, 98, "Smaller stocks are falling hardest", "info"),
+    (105, 100, "No clear size leadership", "info")])
+def test_breadth(spx, rel, name, level):
+    other = days([100.0] * 21 + [rel])
+    result = a.breadth_signal(days([100.0] * 21 + [spx]), other, other)
+    assert (result["title"], result["level"]) == (name, level)
+
+
+def test_sector_rotation_names_best_and_worst():
+    sectors = {"Tech": days([100.0] * 5 + [97.0]), "Staples": days([100.0] * 5 + [101.0])}
+    result = a.sector_signal(sectors, ["Tech"], ["Staples"])
+    assert result["title"] == "Defensives are leading"
+    assert "Best: Staples +1.0%. Worst: Tech \u22123.0%." in result["detail"]
+
+
+@pytest.mark.parametrize(("vix", "rv", "name"), [
+    (15, 18, "The market is moving more than VIX implies"),
+    (20, 10, "Options look expensive against recent moves"),
+    (15, 12, "Options look normally priced")])
+def test_option_pricing(vix, rv, name):
+    assert a.premium_signal(days([vix]), days([rv]))["title"] == name

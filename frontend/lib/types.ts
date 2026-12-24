@@ -4,6 +4,7 @@ export type Indicator = {
   id: string;
   name: string;
   group: string;
+  page: string;
   unit: string;
   decimals: number;
   change: "pct" | "bp" | "pts";
@@ -25,12 +26,16 @@ export type Signal = {
   title: string;
   detail: string;
   as_of: string;
+  page: string;
 };
+
+export type Group = { id: string; name: string };
+export type Page = Group & { groups: Group[] };
 
 export type Dashboard = {
   generated_at: string;
   demo: boolean;
-  groups: { id: string; name: string }[];
+  pages: Page[];
   indicators: Indicator[];
   signals: Signal[];
   problems: string[];

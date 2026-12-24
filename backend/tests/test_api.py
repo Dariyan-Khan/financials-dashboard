@@ -23,7 +23,10 @@ def test_demo_dashboard_is_complete_and_says_it_is_demo(monkeypatch):
     assert body["demo"] is True
     assert len(body["indicators"]) == len(CATALOG)
     assert all(i["value"] is not None for i in body["indicators"])
-    assert len(body["signals"]) == 4
+    assert len(body["signals"]) == 8
+    assert {s["page"] for s in body["signals"]} == {"equities", "rates"}
+    groups = {g["id"] for p in body["pages"] for g in p["groups"]}
+    assert {i["group"] for i in body["indicators"]} == groups  # no empty or homeless group
     assert client.get("/api/series/us2s10s?days=30").json()["points"]
 
 
@@ -70,3 +73,18 @@ def test_failed_source_is_not_hammered():
     store.load("y", broken)
     store.load("y", broken)
     assert len(calls) == 1
+
+
+def test_every_indicator_has_history(monkeypatch):
+    monkeypatch.setattr(config, "DEMO", True)
+    for i in CATALOG:
+        assert client.get(f"/api/series/{i.id}?days=60").json()["points"], i.id
+
+
+def test_ids_are_unique_and_every_derived_row_has_a_formula():
+    assert len({i.id for i in CATALOG}) == len(CATALOG)
+    assert {i.id for i in CATALOG if i.source == "derived"} == set(service._DERIVED)
+
+
+def test_live_check_covers_series_without_a_row():
+    assert {"NASDAQNETR", "SP500", "NASDAQNQUSB10"} <= set(service.fred_codes())

@@ -2,16 +2,16 @@
 
 import sys
 
-from .catalog import CATALOG
+from . import service
 from .sources import ft, prices
 from .sources.http import SourceError
 
 
 def main() -> int:
-    jobs = {f"FRED {i.key}": (lambda k=i.key: prices.fetch_fred(k))
-            for i in CATALOG if i.source == "fred"}
+    jobs = {f"FRED {code}": (lambda k=code: prices.fetch_fred(k))
+            for code in service.fred_codes()}
     jobs |= {"Bank of England": prices.fetch_boe, "ECB exchange rates": prices.fetch_ecb_fx,
-             "ECB yield curve": prices.fetch_ecb_yc}
+             "Bundesbank": prices.fetch_bundesbank}
     failed = 0
     for name, fetch in jobs.items():
         try:

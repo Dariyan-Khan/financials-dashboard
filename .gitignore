@@ -11,4 +11,7 @@ backend/.cache/
 .env
 .env.*
 !.env.example
+# The password share.command saves
+.password
 .DS_Store
+frontend/build.log
