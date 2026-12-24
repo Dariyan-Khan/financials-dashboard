@@ -17,6 +17,14 @@ You need Python 3.11 or later and Node 22 or later. No API keys are needed.
 
 This installs what it needs, starts both servers and opens http://localhost:3210. Add `--phone` to open it from a phone on the same Wi-Fi. That lets anyone on the network open it, so use it at home only.
 
+### Open it from anywhere
+
+```bash
+./share.command
+```
+
+This puts the dashboard online through [ngrok](https://ngrok.com) behind a password, and prints the link. It asks for a password and your ngrok authtoken the first time. It runs in the background, so you can close the window, but the computer must stay on and awake. Use `./share.command stop` to take it offline, and `./share.command password` to change the password.
+
 ### For development
 
 ```bash

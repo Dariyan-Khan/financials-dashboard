@@ -7,6 +7,11 @@ API_PORT=8210
 WEB_PORT=3210
 HOST=127.0.0.1
 [ "$1" = "--phone" ] && HOST=0.0.0.0
+if [ "$1" = "--password" ]; then  # used by share.command
+  DASHBOARD_PASSWORD=$(cat .password 2>/dev/null)
+  [ -n "$DASHBOARD_PASSWORD" ] || { echo "No password is saved. Run ./share.command instead."; exit 1; }
+  export DASHBOARD_PASSWORD
+fi
 
 fail() { echo; echo "$1"; exit 1; }
 busy() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
@@ -63,7 +68,7 @@ if [ "$HOST" = 0.0.0.0 ]; then
   echo "On your phone:     http://${address:-this-computer}:$WEB_PORT  (same Wi-Fi)"
 fi
 echo "Keep this window open. Press Control-C to stop."
-command -v open >/dev/null && open "http://localhost:$WEB_PORT"
+[ -z "$DASHBOARD_PASSWORD" ] && command -v open >/dev/null && open "http://localhost:$WEB_PORT"
 
 while kill -0 $api 2>/dev/null && kill -0 $web 2>/dev/null; do sleep 2; done
 echo "One of the servers stopped unexpectedly."
