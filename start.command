@@ -1,12 +1,13 @@
 #!/bin/bash
 # Starts the dashboard and opens it. Run ./start.command, or double-click it on a Mac.
 #   --phone   also let phones on the same Wi-Fi open it (home networks only)
+#   --live    like --phone, and installs new versions from GitHub as they arrive
 cd "$(dirname "$0")" || exit 1
 
 API_PORT=8210
 WEB_PORT=3210
 HOST=127.0.0.1
-[ "$1" = "--phone" ] && HOST=0.0.0.0
+[ "$1" = "--phone" ] || [ "$1" = "--live" ] && HOST=0.0.0.0
 if [ "$1" = "--password" ]; then  # used by share.command
   DASHBOARD_PASSWORD=$(cat .password 2>/dev/null)
   [ -n "$DASHBOARD_PASSWORD" ] || { echo "No password is saved. Run ./share.command instead."; exit 1; }
@@ -28,7 +29,7 @@ for port in $API_PORT $WEB_PORT; do
 done
 
 echo "1/3  Setting up Python"
-if [ ! -x backend/.venv/bin/uvicorn ]; then
+if [ ! -x backend/.venv/bin/uvicorn ] || [ backend/requirements.txt -nt backend/.venv/bin/uvicorn ]; then
   python=""
   for candidate in python3.13 python3.12 python3.11 python3.14 python3; do
     if "$candidate" -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null; then
@@ -54,7 +55,8 @@ export NEXT_TELEMETRY_DISABLED=1 API_URL="http://127.0.0.1:$API_PORT"
   || fail "The page could not be built. Details may be in frontend/build.log."
 
 echo "3/3  Starting"
-stop() { trap - EXIT INT TERM HUP; kill $api $web 2>/dev/null; wait 2>/dev/null; echo "Stopped."; exit 0; }
+end_servers() { kill $api $web 2>/dev/null; wait $api $web 2>/dev/null; }
+stop() { trap - EXIT INT TERM HUP; end_servers; echo "Stopped."; exit 0; }
 trap stop EXIT INT TERM HUP
 (cd backend && exec .venv/bin/uvicorn app.main:app --port $API_PORT --log-level warning) & api=$!
 (cd frontend && exec node node_modules/next/dist/bin/next start -H $HOST -p $WEB_PORT >/dev/null) & web=$!
@@ -64,11 +66,28 @@ busy $API_PORT && busy $WEB_PORT || fail "The servers did not start."
 echo
 echo "On this computer:  http://localhost:$WEB_PORT"
 if [ "$HOST" = 0.0.0.0 ]; then
-  address=$(ipconfig getifaddr en0 2>/dev/null || hostname -I 2>/dev/null | cut -d' ' -f1)
-  echo "On your phone:     http://${address:-this-computer}:$WEB_PORT  (same Wi-Fi)"
+  address=$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || hostname -I 2>/dev/null | cut -d' ' -f1)
+  echo "Phone or tablet:   http://${address:-this-computer}:$WEB_PORT  (same Wi-Fi)"
 fi
 echo "Keep this window open. Press Control-C to stop."
-[ -z "$DASHBOARD_PASSWORD" ] && command -v open >/dev/null && open "http://localhost:$WEB_PORT"
+[ -z "$DASHBOARD_PASSWORD$UPDATED" ] && command -v open >/dev/null && open "http://localhost:$WEB_PORT"
 
-while kill -0 $api 2>/dev/null && kill -0 $web 2>/dev/null; do sleep 2; done
+[ "$1" = "--live" ] && echo "Checking GitHub for new versions every 10 seconds."
+
+# The whole loop is read before it runs, so an update may safely replace this file.
+seconds=0
+while kill -0 $api 2>/dev/null && kill -0 $web 2>/dev/null; do
+  sleep 2
+  seconds=$((seconds + 2))
+  if [ "$1" = "--live" ] && [ $((seconds % 10)) = 0 ]; then
+    before=$(git rev-parse HEAD)
+    git pull -q --ff-only >/dev/null 2>&1
+    if [ "$(git rev-parse HEAD)" != "$before" ]; then
+      echo; echo "$(date +%H:%M)  New version: $(git log -1 --format=%s)"
+      trap - EXIT INT TERM HUP
+      end_servers
+      UPDATED=1 exec ./start.command --live
+    fi
+  fi
+done
 echo "One of the servers stopped unexpectedly."

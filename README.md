@@ -18,6 +18,14 @@ You need Python 3.11 or later and Node 22 or later. No API keys are needed.
 
 This installs what it needs, starts both servers and opens http://localhost:3210. Add `--phone` to open it from a phone on the same Wi-Fi. That lets anyone on the network open it, so use it at home only.
 
+### Follow new versions
+
+```bash
+./start.command --live
+```
+
+This works like `--phone`, and also checks GitHub every ten seconds. When there is a new version it installs it and restarts, which takes under a minute. Refresh the page to see it.
+
 ### Open it from anywhere
 
 ```bash
