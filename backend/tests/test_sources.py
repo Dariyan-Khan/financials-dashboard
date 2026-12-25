@@ -1,7 +1,7 @@
 import httpx
 import pytest
 
-from app.sources import ft, http, prices, stocks
+from app.sources import ft, http, metals, prices, stocks
 from app.sources.http import SourceError
 
 
@@ -100,21 +100,35 @@ def _tiingo(monkeypatch, status):
             return httpx.Response(status)
         return httpx.Response(200, content=b"date,adjClose,splitFactor\n2026-12-22,1,10\n")
     monkeypatch.setattr(http.httpx, "get", answer)
+    monkeypatch.setattr(stocks, "_refused", None)
     monkeypatch.setattr(stocks.config, "TIINGO_API_KEY", "secret")
     return asked
 
 
 def test_a_missing_stock_does_not_hide_the_others(monkeypatch):
     asked = _tiingo(monkeypatch, 404)
-    out = stocks.fetch(["BAD", "NVDA"])
-    assert out == {"BAD": [], "BAD splits": [], "NVDA": [("2026-12-22", 1.0)],
-                   "NVDA splits": [("2026-12-22", 10.0)]}
+    with pytest.raises(SourceError, match="BAD"):
+        stocks.fetch("BAD")
+    assert stocks.fetch("NVDA") == {"NVDA": [("2026-12-22", 1.0)],
+                                    "NVDA splits": [("2026-12-22", 10.0)]}
     assert all(key == "Token secret" and "secret" not in url for url, key in asked)
 
 
 @pytest.mark.parametrize(("status", "says"), [(401, "refused the key"), (429, "hourly limit")])
 def test_a_bad_key_or_used_up_limit_stops_at_once(monkeypatch, status, says):
     asked = _tiingo(monkeypatch, status)
-    with pytest.raises(SourceError, match=says):
-        stocks.fetch(["BAD", "NVDA"])
+    for ticker in ("BAD", "NVDA"):  # the second is not even asked for
+        with pytest.raises(SourceError, match=says):
+            stocks.fetch(ticker)
     assert len(asked) == 1
+
+
+def test_metal_prices_skip_weekends():
+    raw = b"""{"nominal": "XAUUSD", "data": [{"date": "2026-12-19", "price": "4300"},
+      {"date": "2026-12-18", "price": "4300.5"}, {"date": "2026-12-17", "price": "4290"}]}"""
+    assert metals.parse(raw, "GOLD") == [("2026-12-17", 4290.0), ("2026-12-18", 4300.5)]
+
+
+def test_metals_explain_a_refusal():
+    with pytest.raises(SourceError, match="no gold prices"):
+        metals.parse(b'{"Information": "limit"}', "GOLD")

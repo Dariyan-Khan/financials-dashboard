@@ -6,6 +6,7 @@ stays far inside the free plan's 25 requests a day.
 
 from .. import config
 from .http import SourceError, get
+from .metals import wait_turn
 from .prices import _number, _rows
 
 CACHE_TTL = 24 * 3600
@@ -22,6 +23,7 @@ def parse(raw: bytes) -> list[dict]:
 
 
 def fetch(tickers: list[str]) -> list[dict]:
+    wait_turn()
     raw = get("https://www.alphavantage.co/query",
               {"function": "EARNINGS_CALENDAR", "horizon": "3month",
                "apikey": config.ALPHA_VANTAGE_API_KEY}, "Alpha Vantage")

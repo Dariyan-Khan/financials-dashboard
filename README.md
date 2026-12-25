@@ -6,7 +6,7 @@ A daily markets dashboard: what moved, how unusual each move was, what the moves
 - **What the moves say** applies fixed rules for the market regime, credit against equities, the volatility curve and the yield curve. The rules are in `backend/app/analytics.py`.
 - **Headlines** come from FT RSS feeds, matched to each page by keyword.
 
-There are five pages. **Digest** sums up the day. **Equities** is the most detailed, with a red and green heat map, seven sectors and their bellwether stocks, breadth, regions, volatility and credit as a cross-check. **Commodities**, **Rates & inflation** (which also holds currencies) and **Crypto** cover the rest. Every row opens a chart of up to three years. The pages and rows are listed in `backend/app/catalog.py`.
+There are five pages. **Digest** sums up the day. **Equities** is the most detailed, with a red and green heat map, seven sectors and their bellwether stocks, breadth, regions, volatility and credit as a cross-check. **Commodities** covers gold, silver, Brent, WTI, copper, natural gas and corn. **Rates & inflation** (which also holds currencies) and **Crypto** cover the rest. Every row opens a chart of up to three years. The pages and rows are listed in `backend/app/catalog.py`.
 
 ## Run it
 
@@ -73,8 +73,8 @@ To run on invented numbers with no network, start the backend with `DEMO=1`. To 
 | Source | Used for |
 |---|---|
 | FRED | Equity indices and sectors, volatility indices, Treasuries, inflation expectations, credit spreads, broad dollar, oil, gas, Bitcoin, Ether |
-| Tiingo (free key) | Bellwether stocks |
-| Alpha Vantage (free key) | Upcoming earnings dates |
+| Tiingo (free key) | Bellwether stocks, index ETFs and commodity funds |
+| Alpha Vantage (free key) | Upcoming earnings dates, gold and silver spot prices |
 | OCC | Call and put volume, through its [address for scripts](https://www.theocc.com/market-data/market-data-reports/other-market-data-info/batch-processing/volume-query-batch-processing). Finished months are kept in `backend/.cache`, so do not delete it if you want more than two years |
 | SEC EDGAR (contact email) | Company filings and reported figures |
 | Bank of England | 10-year gilt, SONIA |
@@ -84,7 +84,7 @@ To run on invented numbers with no network, start the backend with `DEMO=1`. To 
 
 These are end-of-day numbers, not live prices. FRED is usually a day behind, and energy prices and the broad dollar can be up to a week. Each row shows its own date, and is marked "Late" when an expected update is missing.
 
-There is no free official source here for the gold price, copper, the MOVE index, CDX, iTraxx or swaps, so they are not included.
+There is no free official source here for the MOVE index, CDX, iTraxx or swaps, so they are not included.
 
 ### Company pages
 
@@ -103,6 +103,10 @@ Upcoming results come from Alpha Vantage. They are expected dates, and companies
 ### Heat map
 
 Tiles are sized by company value: the latest price times the share counts in `backend/app/catalog.py`, which are worth updating once a year. Areas follow the square root of that value, so small companies stay readable.
+
+### Commodities and index ETFs
+
+Gold, silver, oil, copper, gas, corn and the main indices follow US-listed funds, because no free official source has them all daily. Gold and silver funds hold the metal. The oil, copper, gas and corn funds hold futures, so over months they can drift from the spot price. Each has the same page as a stock, without filings or earnings. There is no dependable free source of futures price history, so the dashboard does not show futures prices themselves. Tiingo allows 50 requests an hour and the lists now use 46, so take one out before adding many more.
 
 ### Sectors
 

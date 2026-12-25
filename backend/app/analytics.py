@@ -132,8 +132,13 @@ def _split_variance(stock: list[float], market: list[float],
             "specific": sum(v * v for v in rest) / n}
 
 
-def decompose(stock: Points, market: Points, sector: Points, window: int = 63) -> dict | None:
-    """Where a stock's volatility comes from: a small stand-in for a Barra model."""
+def decompose(stock: Points, market: Points, sector: Points | None,
+              window: int = 63) -> dict | None:
+    """Where a stock's volatility comes from: a small stand-in for a Barra model.
+
+    Without a sector, for a fund or a commodity, only the market is separated out.
+    """
+    split_sector, sector = sector is not None, sector or market
     values = [dict(s) for s in (stock, market, sector)]
     days = sorted(set.intersection(*(set(v) for v in values)))
     if len(days) < 253:
@@ -158,7 +163,8 @@ def decompose(stock: Points, market: Points, sector: Points, window: int = 63) -
         history.append((dates[end - 1], yearly(p["market"] + p["sector"] + p["specific"]),
                         yearly(p["specific"])))
     return {"as_of": dates[-1], "total": yearly(total), "beta": year["beta"],
-            "shares": {k: year[k] / total * 100 for k in ("market", "sector", "specific")},
+            "shares": {k: year[k] / total * 100 for k in ("market", "sector", "specific")
+                       if split_sector or k != "sector"},
             "history": history}
 
 

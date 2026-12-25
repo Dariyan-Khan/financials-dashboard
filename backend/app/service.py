@@ -6,7 +6,7 @@ from zlib import crc32
 
 from . import analytics, config, demo, store
 from .catalog import BY_ID, CATALOG, PAGE_OF, PAGES, SHARES_AS_OF, Indicator
-from .sources import ft, prices, stocks
+from .sources import ft, metals, prices, stocks
 
 Points = analytics.Points
 
@@ -45,11 +45,13 @@ _DERIVED = {
 # staples, utilities.
 _CYCLICAL = [f"fred:NASDAQNQUSB{n}" for n in (10, 30, 40, 50, 55)]
 _DEFENSIVE = [f"fred:NASDAQNQUSB{n}" for n in (20, 45, 65)]
-TICKERS = [i.key for i in CATALOG if i.source == "tiingo"]
-# Part of the saved file's name, so a changed list downloads at once.
-STOCKS_ID = f"{crc32(' '.join(TICKERS).encode()):08x}"
+TICKERS = [i.key for i in CATALOG if i.source == "tiingo"]  # stocks and funds
+STOCKS = [i.key for i in CATALOG if i.sector]
+# Part of the saved earnings file's name, so a changed list downloads at once.
+STOCKS_ID = f"{crc32(' '.join(STOCKS).encode()):08x}"
 SOURCE_NAMES = {"fred": "FRED", "boe": "Bank of England", "ecb_fx": "ECB",
-                "bundesbank": "Bundesbank", "tiingo": "Tiingo", "derived": "Calculated"}
+                "bundesbank": "Bundesbank", "tiingo": "Tiingo",
+                "metals": "Alpha Vantage", "derived": "Calculated"}
 
 
 def has_stocks() -> bool:
@@ -57,7 +59,9 @@ def has_stocks() -> bool:
 
 
 def _shown() -> list[Indicator]:
-    return [i for i in CATALOG if i.source != "tiingo" or has_stocks()]
+    keyed = {"tiingo": has_stocks(),
+             "metals": config.DEMO or bool(config.ALPHA_VANTAGE_API_KEY)}
+    return [i for i in CATALOG if keyed.get(i.source, True)]
 
 
 def _download(source: str, key: str) -> tuple[Points, str | None]:
@@ -66,8 +70,11 @@ def _download(source: str, key: str) -> tuple[Points, str | None]:
     if source == "fred":
         data, problem = store.load(f"fred_{key}", lambda: prices.fetch_fred(key))
     elif source == "tiingo":
-        data, problem = store.load(f"stocks2_{STOCKS_ID}", lambda: stocks.fetch(TICKERS),
+        ticker = key.removesuffix(" splits")
+        data, problem = store.load(f"tiingo_{ticker}", lambda: stocks.fetch(ticker),
                                    stocks.CACHE_TTL)
+    elif source == "metals":
+        data, problem = store.load(f"metal_{key}", lambda: metals.fetch(key), metals.CACHE_TTL)
     else:
         data, problem = store.load(source, _SHARED[source])
     return [(d, v) for d, v in (data or {}).get(key, [])], problem
@@ -132,7 +139,8 @@ def _outlier(indicator: Indicator, points: Points) -> dict | None:
     volatility can also sit at an unusual level. Prices are not judged on level,
     because a rising market is often at its high.
     """
-    if indicator.group == "policy":  # set by central banks, in steps
+    # Central banks move policy rates in steps, and the funds already cover gold and silver.
+    if indicator.group == "policy" or indicator.source == "metals":
         return None
     size = analytics.unusualness(points, indicator.change)
     if size is not None and abs(size) >= 2:
@@ -150,6 +158,9 @@ def _describe(indicator: Indicator, points: Points) -> dict:
     out = {
         "id": indicator.id, "name": indicator.name, "group": indicator.group,
         "page": PAGE_OF[indicator.group], "sector": indicator.sector,
+        "spot": indicator.spot, "per": indicator.per,
+        "detail": indicator.source == "tiingo",  # has a page of its own
+       
         "unit": indicator.unit, "decimals": indicator.decimals, "change": indicator.change,
         "why": indicator.why, "source": SOURCE_NAMES[indicator.source], "key": indicator.key,
         "value": None, "as_of": None, "late": False, "changes": {}, "z": None, "outlier": None,

@@ -13,6 +13,7 @@ export function Outliers({ indicators, onSelect }: {
 }) {
   const [all, setAll] = useState(false);
   const found = indicators
+    .filter((i) => i.group !== "etfs") // the indices themselves are already here
     .flatMap((i) => (i.outlier ? [{ i, outlier: i.outlier }] : []))
     .sort((a, b) => b.outlier.size - a.outlier.size);
   return (

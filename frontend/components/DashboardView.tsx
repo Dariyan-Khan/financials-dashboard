@@ -6,7 +6,7 @@ import type { Dashboard, News, Period } from "@/lib/types";
 import { CatalystCalendar } from "./CatalystCalendar";
 import { CompanyView } from "./CompanyView";
 import { Glance } from "./Glance";
-import { HeatMap } from "./HeatMap";
+import { CommodityMap, HeatMap } from "./HeatMap";
 import { Headlines } from "./Headlines";
 import { IndicatorTable } from "./IndicatorTable";
 import { Movers } from "./Movers";
@@ -57,7 +57,7 @@ export function DashboardView() {
     return () => window.removeEventListener("hashchange", read);
   }, []);
 
-  const company = data?.indicators.find((i) => i.sector && `company-${i.id}` === pageId);
+  const company = data?.indicators.find((i) => i.detail && `company-${i.id}` === pageId);
   const page = data?.pages.find((p) => p.id === (company?.page ?? pageId)) ?? data?.pages[0];
   const digest = page?.id === "digest";
   const shown = data?.indicators.filter((i) => digest || i.page === page?.id) ?? [];
@@ -71,7 +71,7 @@ export function DashboardView() {
     const market = data?.indicators.find((i) => i.id === id);
     const target = market?.page;
     if (!target) return;
-    if (market.sector) {
+    if (market.detail) {
       window.location.hash = `company-${id}`;
       window.scrollTo(0, 0);
       return;
@@ -132,7 +132,11 @@ export function DashboardView() {
             ))}
           </nav>
 
-          {company && <CompanyView key={company.id} indicator={company} />}
+          {company && <CompanyView
+            key={company.id}
+            indicator={company}
+            spot={data.indicators.find((i) => i.id === company.spot)}
+          />}
           {!company && <div className={busy ? "content refreshing" : "content"} key={page.id}>
             {digest && <Glance indicators={data.indicators} onSelect={show} />}
             {digest && <Outliers indicators={data.indicators} onSelect={show} />}
@@ -145,8 +149,19 @@ export function DashboardView() {
                   period={period}
                   onSelect={show}
                 />
-                <CatalystCalendar onSelect={show} />
+                <CatalystCalendar page="equities" onSelect={show} />
                 <SectorBars indicators={data.indicators} period={period} onSelect={show} />
+              </>
+            )}
+            {page.id === "commodities" && (
+              <>
+                <CommodityMap
+                  indicators={data.indicators}
+                  hasStocks={data.has_stocks}
+                  period={period}
+                  onSelect={show}
+                />
+                <CatalystCalendar page="commodities" onSelect={show} />
               </>
             )}
             {digest && (
@@ -171,7 +186,7 @@ export function DashboardView() {
                   period={period}
                   open={open}
                   onToggle={(id) =>
-                    data.indicators.find((i) => i.id === id)?.sector
+                    data.indicators.find((i) => i.id === id)?.detail
                       ? show(id)
                       : setOpen((current) => (current === id ? null : id))}
                 />

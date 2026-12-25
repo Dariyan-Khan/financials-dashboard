@@ -57,3 +57,12 @@ def test_without_a_key_market_dates_still_show(monkeypatch):
     monkeypatch.setattr(config, "ALPHA_VANTAGE_API_KEY", "")
     body = catalysts.upcoming()
     assert body["has_earnings"] is False and body["problem"] is None
+
+
+def test_commodity_calendar():
+    events = catalysts.commodity_events(date(2027, 1, 1), date(2027, 6, 30))
+    oil = {e["date"]: e["at"] for e in events if e["short"] == "Oil"}
+    assert oil["2027-01-13"] == "2027-01-13T10:30:00-05:00"
+    assert oil["2027-01-21"] == "2027-01-21T12:00:00-05:00"  # after a Monday holiday
+    assert "2027-01-20" not in oil
+    assert {e["short"] for e in events} == {"Oil", "Crops", "OPEC+", "Fed", "CPI", "Jobs"}

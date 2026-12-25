@@ -23,13 +23,19 @@ export function useJson<T>(url: string) {
 const compact = (v: number) =>
   v.toLocaleString("en-GB", { notation: "compact", maximumFractionDigits: 1 });
 
-export function CompanyView({ indicator: i }: { indicator: Indicator }) {
+export function CompanyView({ indicator: i, spot }: {
+  indicator: Indicator;
+  /** For a commodity fund, the price of the thing itself. */
+  spot?: Indicator;
+}) {
   const { body, failed } = useJson<Company>(`/api/company/${i.id}`);
   const options = useJson<OptionVolume>(`/api/company/${i.id}/options`);
   return (
     <div className="content company">
       <section className="wide" aria-labelledby="company-heading">
-        <a className="back" href="#equities">Back to Equities</a>
+        <a className="back" href={`#${i.page}`}>
+          Back to {i.page === "commodities" ? "Commodities" : "Equities"}
+        </a>
         <div className="company-top">
           <div>
             <h2 id="company-heading">{i.name}</h2>
@@ -48,6 +54,12 @@ export function CompanyView({ indicator: i }: { indicator: Indicator }) {
             </li>
           ))}
         </ul>
+        {spot?.value != null && spot.as_of && (
+          <p>
+            <b>Spot price: ${formatValue(spot, spot.value)} per {spot.per}</b>, on{" "}
+            {formatDay(spot.as_of)} ({formatChange(spot, spot.changes["1d"])} on the day)
+          </p>
+        )}
         {i.outlier && <p><span className="watch">Unusual</span> {i.outlier.text}.</p>}
         {body?.next_results && (
           <p>
@@ -61,7 +73,7 @@ export function CompanyView({ indicator: i }: { indicator: Indicator }) {
         )}
       </section>
 
-      {!body && !failed && <p className="waiting" role="status">Loading filings and analysis.</p>}
+      {!body && !failed && <p className="waiting" role="status">Loading the analysis.</p>}
       {failed && <p className="notice" role="alert">The rest of this page could not be loaded.</p>}
 
       {body && body.news.length > 0 && (
@@ -79,7 +91,7 @@ export function CompanyView({ indicator: i }: { indicator: Indicator }) {
         </section>
       )}
 
-      {body && <Volatility company={body} />}
+      {body && <Volatility company={body} fund={!i.sector} />}
 
       {options.body && options.body.days.length > 1 && <Options volume={options.body} />}
       {!options.body && !options.failed && (
@@ -92,7 +104,7 @@ export function CompanyView({ indicator: i }: { indicator: Indicator }) {
         </section>
       )}
 
-      {body && (body.earnings.length > 0 || !body.has_filings) && (
+      {body && i.sector && (body.earnings.length > 0 || !body.has_filings) && (
         <section className="wide" aria-labelledby="earnings-heading">
           <h2 id="earnings-heading">Earnings reports</h2>
           {body.has_filings ? (
@@ -136,20 +148,21 @@ function Comparison({ rows }: { rows: Compared[] }) {
   );
 }
 
-function Volatility({ company }: { company: Company }) {
+function Volatility({ company, fund }: { company: Company; fund: boolean }) {
   const v = company.volatility;
   if (!v) return null;
   const parts = [
-    { id: "market", name: "Whole market", share: v.shares.market },
-    { id: "sector", name: `${company.sector_name} sector`, share: v.shares.sector },
-    { id: "specific", name: "The company itself", share: v.shares.specific },
+    { id: "market", name: "US stock market", share: v.shares.market },
+    ...(v.shares.sector == null ? []
+      : [{ id: "sector", name: `${company.sector_name} sector`, share: v.shares.sector }]),
+    { id: "specific", name: fund ? "Its own moves" : "The company itself", share: v.shares.specific },
   ];
   return (
     <section aria-labelledby="volatility-heading">
       <h2 id="volatility-heading">Volatility</h2>
       <p className="muted">
-        {v.total.toFixed(0)}% a year. When the S&amp;P 500 moves 1%, the shares tend to
-        move {v.beta.toFixed(1)}%.
+        {v.total.toFixed(0)}% a year. When the S&amp;P 500 moves 1%, {fund ? "this tends" : "the shares tend"} to
+        move {v.beta.toFixed(1).replace("-", "\u2212")}%.
       </p>
       <Comparison rows={company.compared} />
       <h3>What drives it</h3>
@@ -166,12 +179,12 @@ function Volatility({ company }: { company: Company }) {
         days={v.history.map((h) => h[0])}
         lines={[
           { name: "Total", tone: "a", values: v.history.map((h) => h[1]) },
-          { name: "Company only", tone: "b", values: v.history.map((h) => h[2]) },
+          { name: fund ? "Its own moves" : "Company only", tone: "b", values: v.history.map((h) => h[2]) },
         ]}
         format={(n) => `${n.toFixed(0)}%`}
       />
       <p className="muted small">
-        Shares of variance over the past year, from a simple two-factor model rather than Barra.
+        Shares of variance over the past year, from a simple {fund ? "one" : "two"}-factor model rather than Barra.
         The chart uses three-month windows.
       </p>
     </section>

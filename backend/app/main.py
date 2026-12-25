@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import FastAPI, HTTPException, Query
 
@@ -32,18 +32,18 @@ def series(id_: str, days: Annotated[int, Query(ge=7, le=config.HISTORY_DAYS)] =
 
 @app.get("/api/company/{id_}")
 def company_page(id_: str) -> dict:
-    if id_ not in BY_ID or not BY_ID[id_].sector or not service.has_stocks():
+    if id_ not in BY_ID or BY_ID[id_].source != "tiingo" or not service.has_stocks():
         raise HTTPException(404, "No such company")
     return company.page(id_)
 
 
 @app.get("/api/company/{id_}/options")
 def company_options(id_: str) -> dict:
-    if id_ not in BY_ID or not BY_ID[id_].sector or not service.has_stocks():
+    if id_ not in BY_ID or BY_ID[id_].source != "tiingo" or not service.has_stocks():
         raise HTTPException(404, "No such company")
     return company.option_volume(id_)
 
 
 @app.get("/api/calendar")
-def calendar() -> dict:
-    return catalysts.upcoming()
+def calendar(page: Literal["equities", "commodities"] = "equities") -> dict:
+    return catalysts.upcoming(page)

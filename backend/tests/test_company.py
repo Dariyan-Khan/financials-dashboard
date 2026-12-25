@@ -207,3 +207,20 @@ def test_company_value_allows_for_later_splits_only(monkeypatch):
     nvda = BY_ID["nvda"]
     assert company.service._company_value(nvda, 50) == pytest.approx(nvda.shares * 200)
     assert company.service._company_value(BY_ID["spx"], 50) is None
+
+
+@pytest.mark.parametrize(("id_", "kind"), [("gld", "Commodity fund"), ("spy", "Index ETF")])
+def test_funds_have_pages_without_company_parts(monkeypatch, id_, kind):
+    monkeypatch.setattr(config, "DEMO", True)
+    client = TestClient(app)
+    body = client.get(f"/api/company/{id_}").json()
+    assert body["sector_name"] == kind
+    assert body["earnings"] == [] and body["next_results"] is None
+    assert set(body["volatility"]["shares"]) == {"market", "specific"}
+    assert client.get(f"/api/company/{id_}/options").json()["days"]
+
+
+def test_gold_headlines_do_not_match_goldman():
+    import re
+    named = re.compile(rf"(?<!\w)(?:{company._ALSO_KNOWN['gld']})(?!\w)")
+    assert named.search("Gold hits a record") and not named.search("Goldman beats forecasts")

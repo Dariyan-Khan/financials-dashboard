@@ -93,15 +93,23 @@ def test_live_check_covers_series_without_a_row():
 def test_stocks_are_left_out_without_a_key(monkeypatch):
     monkeypatch.setattr(config, "DEMO", False)
     monkeypatch.setattr(config, "TIINGO_API_KEY", "")
+    monkeypatch.setattr(config, "ALPHA_VANTAGE_API_KEY", "")
     monkeypatch.setattr(service, "_download", lambda *_: ([], None))
     body = client.get("/api/dashboard").json()
     assert body["has_stocks"] is False
-    assert not any(i["sector"] for i in body["indicators"])
+    assert not any(i["sector"] or i["detail"] for i in body["indicators"])
     assert body["problems"] == []
 
 
 def test_every_sector_has_bellwethers():
     sectors = {i.id for i in CATALOG if i.group == "sectors"}
     assert len(sectors) == 7
-    assert {i.sector for i in CATALOG if i.source == "tiingo"} == sectors
-    assert len(service.TICKERS) <= 45  # Tiingo's free plan allows 50 requests an hour
+    assert {i.sector for i in CATALOG if i.sector} == sectors
+    assert len(service.TICKERS) <= 48  # Tiingo's free plan allows 50 requests an hour
+
+
+def test_spot_links_point_at_prices_with_a_unit():
+    rows = {i.id: i for i in CATALOG}
+    linked = [i for i in CATALOG if i.spot]
+    assert {i.key for i in linked} == {"GLD", "SLV", "BNO", "USO", "UNG"}
+    assert all(rows[i.spot].per for i in linked)

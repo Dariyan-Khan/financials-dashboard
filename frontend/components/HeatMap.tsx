@@ -18,19 +18,15 @@ function colour(change: number | null | undefined, period: Period) {
   return `color-mix(in srgb, var(${change > 0 ? "--heat-up" : "--heat-down"}) ${share}%, var(--heat-flat))`;
 }
 
-/** One block of red and green tiles, a tile per stock. Without a key, a square per sector. */
-export function HeatMap({ indicators, hasStocks, period, onSelect }: {
-  indicators: Indicator[];
-  hasStocks: boolean;
+function Tile({ indicator: i, name, note, period, onSelect }: {
+  indicator: Indicator;
+  name: string;
+  note?: string;
   period: Period;
   onSelect: (id: string) => void;
 }) {
-  const sectors = indicators.filter((i) => i.group === "sectors");
-  const byChange = (a: Indicator, b: Indicator) =>
-    (b.changes[period] ?? -Infinity) - (a.changes[period] ?? -Infinity);
-  const tile = (i: Indicator, name: string) => (
+  return (
     <button
-      key={i.id}
       type="button"
       className="tile-heat"
       style={{ background: colour(i.changes[period], period) }}
@@ -39,32 +35,101 @@ export function HeatMap({ indicators, hasStocks, period, onSelect }: {
     >
       <b>{name}</b>
       <span>{formatChange(i, i.changes[period])}</span>
+      {note && <small>{note}</small>}
       {i.outlier && <i className="alert" role="img" aria-label="Unusual" />}
     </button>
   );
-  const full = FULL[period];
+}
+
+function Key({ period }: { period: Period }) {
+  return (
+    <p className="heat-key muted small">
+      <span>{`\u2212${FULL[period]}% or more`}</span><i aria-hidden="true" />
+      <span>{`+${FULL[period]}% or more`}</span>
+    </p>
+  );
+}
+
+const Intro = ({ period }: { period: Period }) => (
+  <p className="muted">
+    Change over {PERIODS.find((p) => p.id === period)?.label.toLowerCase()}. Tap one to open it. A
+    yellow dot means the latest move is unusual.
+  </p>
+);
+
+type Props = {
+  indicators: Indicator[];
+  hasStocks: boolean;
+  period: Period;
+  onSelect: (id: string) => void;
+};
+
+const needsKey = "get a free key from tiingo.com, then run ./start.command --key on your computer.";
+
+/** Red and green tiles: the main indices, then one block with a tile per stock. */
+export function HeatMap({ indicators, hasStocks, period, onSelect }: Props) {
+  const sectors = indicators.filter((i) => i.group === "sectors");
+  // Without a key there are no funds, so show the indices that they follow.
+  const main = indicators.filter((i) =>
+    hasStocks ? i.group === "etfs" : i.group === "indices" || i.group === "regions");
+  const byChange = (a: Indicator, b: Indicator) =>
+    (b.changes[period] ?? -Infinity) - (a.changes[period] ?? -Infinity);
 
   return (
     <section className="wide" aria-labelledby="heat-heading">
       <h2 id="heat-heading">Heat map</h2>
-      <p className="muted">
-        Change over {PERIODS.find((p) => p.id === period)?.label.toLowerCase()}. Tap one to open
-        it. A yellow dot means the latest move is unusual.{hasStocks &&
-          " Bigger tiles are bigger companies, though the gaps are narrowed to keep small ones readable."}
-      </p>
+      <Intro period={period} />
+      <h3 className="heat-group">Main indices</h3>
+      <div className="heat-tiles five">
+        {main.map((i) => (
+          <Tile key={i.id} indicator={i} period={period} onSelect={onSelect}
+            name={hasStocks ? i.key : i.name} note={hasStocks ? i.name.replace(" ETF", "") : ""} />
+        ))}
+      </div>
+      <h3 className="heat-group">Your sectors</h3>
       {hasStocks ? (
-        <Treemap sectors={sectors} indicators={indicators} period={period} onSelect={onSelect} />
-      ) : (
         <>
-          <div className="heat-tiles">{[...sectors].sort(byChange).map((s) => tile(s, s.name))}</div>
+          <Treemap sectors={sectors} indicators={indicators} period={period} onSelect={onSelect} />
+          <Key period={period} />
           <p className="muted small">
-            To see a square for each stock, get a free key from tiingo.com, then run
-            ./start.command --key on your computer.
+            Bigger tiles are bigger companies, though the gaps are narrowed to keep small ones
+            readable.
           </p>
         </>
+      ) : (
+        <>
+          <div className="heat-tiles">
+            {[...sectors].sort(byChange).map((s) => (
+              <Tile key={s.id} indicator={s} name={s.name} period={period} onSelect={onSelect} />
+            ))}
+          </div>
+          <Key period={period} />
+          <p className="muted small">To see a tile for each stock, {needsKey}</p>
+        </>
       )}
-      <p className="heat-key muted small">
-        <span>{`\u2212${full}% or more`}</span><i aria-hidden="true" /><span>{`+${full}% or more`}</span>
+    </section>
+  );
+}
+
+/** The main commodities as large tiles. */
+export function CommodityMap({ indicators, hasStocks, period, onSelect }: Props) {
+  const main = indicators.filter((i) =>
+    hasStocks ? i.group === "commodities" : ["brent", "wti", "natgas", "miners"].includes(i.id));
+  return (
+    <section className="wide" aria-labelledby="heat-heading">
+      <h2 id="heat-heading">Main commodities</h2>
+      <Intro period={period} />
+      <div className="heat-tiles large">
+        {main.map((i) => (
+          <Tile key={i.id} indicator={i} name={i.name} note={hasStocks ? i.key : ""}
+            period={period} onSelect={onSelect} />
+        ))}
+      </div>
+      <Key period={period} />
+      <p className="muted small">
+        {hasStocks
+          ? "Each follows a fund that trades in New York, named on its tile."
+          : `To add gold, silver, copper and corn, ${needsKey}`}
       </p>
     </section>
   );

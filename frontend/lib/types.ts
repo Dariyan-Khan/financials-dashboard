@@ -7,6 +7,12 @@ export type Indicator = {
   page: string;
   /** For a bellwether stock, the id of its sector. */
   sector: string;
+  /** Stocks and funds open a page of their own. */
+  detail: boolean;
+  /** For a commodity fund, the id of the row with the price of the thing itself. */
+  spot: string;
+  /** For a spot price, what one unit is. */
+  per: string;
   unit: string;
   decimals: number;
   change: "pct" | "bp" | "pts";
@@ -97,7 +103,7 @@ export type Company = {
     as_of: string;
     total: number;
     beta: number;
-    shares: { market: number; sector: number; specific: number };
+    shares: { market: number; sector?: number; specific: number };
     history: [date: string, total: number, specific: number][];
   } | null;
   news: { title: string; url: string | null; source: string; date: string; why: string }[];
@@ -114,7 +120,7 @@ export type OptionVolume = {
 
 export type Catalyst = {
   date: string;
-  kind: "market" | "earnings";
+  kind: "market" | "earnings" | "commodity";
   short: string;
   title: string;
   detail: string;
@@ -128,6 +134,7 @@ export type Calendar = {
   start: string;
   end: string;
   events: Catalyst[];
+  page: string;
   has_earnings: boolean;
   missing_after: string | null;
   problem: string | null;

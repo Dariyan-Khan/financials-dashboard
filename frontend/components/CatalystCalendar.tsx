@@ -29,9 +29,13 @@ function weekdays(month: string) {
   return out.slice(0, 5).some((d) => d.startsWith(month)) ? out : out.slice(5);
 }
 
-/** Earnings, central banks, US data and options expiry over the next three months. */
-export function CatalystCalendar({ onSelect }: { onSelect: (id: string) => void }) {
-  const { body, failed } = useJson<Calendar>("/api/calendar");
+/** What is scheduled over the next three months, for equities or for commodities. */
+export function CatalystCalendar({ page, onSelect }: {
+  page: "equities" | "commodities";
+  onSelect: (id: string) => void;
+}) {
+  const equities = page === "equities";
+  const { body, failed } = useJson<Calendar>(`/api/calendar?page=${page}`);
   const [chosen, setChosen] = useState<string | null>(null);
   const [day, setDay] = useState<string | null>(null);
 
@@ -53,7 +57,7 @@ export function CatalystCalendar({ onSelect }: { onSelect: (id: string) => void 
   return (
     <section className="wide" aria-labelledby="calendar-heading">
       <h2 id="calendar-heading">Coming up</h2>
-      <p className="muted">Earnings and market events. Tap a day to see what is on
+      <p className="muted">{equities ? "Earnings and market events" : "Oil and crop reports, and the US events that move gold"}. Tap a day to see what is on
         it. Times are in your own time zone.</p>
       {failed && <p className="empty">The calendar could not be loaded.</p>}
       {!body && !failed && <p className="empty" role="status">Loading the calendar.</p>}
@@ -102,7 +106,9 @@ export function CatalystCalendar({ onSelect }: { onSelect: (id: string) => void 
               })}
             </div>
             <p className="key muted">
-              <span><i className="swatch earnings" /> Earnings</span>
+              {equities
+                ? <span><i className="swatch earnings" /> Earnings</span>
+                : <span><i className="swatch commodity" /> Commodities</span>}
               <span><i className="swatch market" /> Whole market</span>
             </p>
           </div>
@@ -116,13 +122,13 @@ export function CatalystCalendar({ onSelect }: { onSelect: (id: string) => void 
           </div>
         </div>
       )}
-      {body && !body.has_earnings && (
+      {equities && body && !body.has_earnings && (
         <p className="muted small">
           To add earnings dates, get a free key from alphavantage.co, then run ./start.command --key
           on your computer.
         </p>
       )}
-      {body?.has_earnings && (
+      {equities && body?.has_earnings && (
         <p className="muted small">Earnings dates are expected, and companies can move them.</p>
       )}
       {body?.missing_after && (

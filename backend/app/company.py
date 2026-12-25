@@ -32,6 +32,10 @@ _MAYBE = {
 _ALSO_KNOWN = {"googl": "Alphabet|Google", "tmus": "T-Mobile", "ge": "GE Aerospace",
                "pg": "Procter & Gamble|P&G", "jnj": "Johnson & Johnson|J&J",
                "jpm": "JPMorgan|JP Morgan", "xom": "ExxonMobil|Exxon", "slb": "SLB|Schlumberger",
+               "spy": "S&P 500|Wall Street", "qqq": "Nasdaq", "dia": "Dow Jones",
+               "gld": "[Gg]old|[Bb]ullion", "slv": "[Ss]ilver", "cper": "[Cc]opper",
+               "bno": "[Oo]il|[Cc]rude|Brent|Opec|OPEC", "uso": "[Oo]il|[Cc]rude|Opec|OPEC",
+               "ung": "[Nn]atural gas|[Gg]as prices", "corn": "[Cc]orn|[Mm]aize",
                "gs": "Goldman Sachs|Goldman", "asml": "ASML", "lly": "Eli Lilly|Lilly"}
 
 
@@ -62,7 +66,8 @@ def _split_title(factor: float) -> str:
     return f"Merged every {1 / factor:g} shares into one"
 
 
-def _events(filings: list[dict], splits: Points, moves: dict) -> list[dict]:
+def _events(filings: list[dict], splits: Points, moves: dict,
+            has_filings: bool = True) -> list[dict]:
     """What to mark on the chart, oldest first."""
     out = []
     for f in filings:
@@ -90,7 +95,8 @@ def _events(filings: list[dict], splits: Points, moves: dict) -> list[dict]:
         change = moves[day][0]
         out.append({"date": day, "kind": "move", "url": None,
                     "title": f"{'Rose' if change > 0 else 'Fell'} {abs(change):.1f}% in a day",
-                    "detail": "We have no company filing that explains it."})
+                    "detail": "We have no company filing that explains it." if has_filings
+                    else f"{abs(moves[day][1]):.1f} times a typical day."})
     return sorted(out, key=lambda e: e["date"])
 
 
@@ -181,6 +187,8 @@ def _announcement(filing: dict | None, moves: dict) -> dict:
 # --- The page -----------------------------------------------------------
 
 def _filings(indicator: Indicator) -> tuple[dict, str | None]:
+    if not indicator.sector:
+        return {"events": [], "reports": []}, None
     if config.DEMO:
         return demo.filings(), None
     if not config.SEC_CONTACT:
@@ -217,13 +225,14 @@ def option_volume(id_: str) -> dict:
 
 def page(id_: str) -> dict:
     indicator = BY_ID[id_]
-    series, problems = service.load([id_, "spx", indicator.sector])
+    series, problems = service.load([i for i in (id_, "spx", indicator.sector) if i])
     points = series[id_]
     data, problem = _filings(indicator)
     if problem:
         problems.append(problem)
     moves = analytics.daily_moves(points)
-    events = _events(data["events"], service.splits(indicator.key), moves)
+    events = _events(data["events"], service.splits(indicator.key), moves,
+                     bool(indicator.sector))
     size = [(d, abs(change)) for d, (change, _) in moves.items()]
     compared = [_compare("Size of the latest daily move", size, "%", 1),
                 _compare("Volatility over the past month",
@@ -233,12 +242,13 @@ def page(id_: str) -> dict:
     filed = [f["filed"] for f in data["events"] + data["reports"]]
     return {
         "generated_at": datetime.now(UTC).isoformat(),
-        "sector_name": BY_ID[indicator.sector].name,
+        "sector_name": BY_ID[indicator.sector].name if indicator.sector else
+        "Commodity fund" if indicator.group == "commodities" else "Index ETF",
         "events": events,
         "compared": [c for c in compared if c],
         "has_filings": config.DEMO or bool(config.SEC_CONTACT),
         "filings_since": min(filed) if filed else None,
-        "volatility": analytics.decompose(points, series["spx"], series[indicator.sector]),
+        "volatility": analytics.decompose(points, series["spx"], series.get(indicator.sector)),
         "news": _news(indicator, events, service.news()["items"], moves),
         "earnings": _earnings(data, moves),
         "next_results": catalysts.next_results(id_),

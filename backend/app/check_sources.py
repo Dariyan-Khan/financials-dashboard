@@ -5,7 +5,7 @@ from datetime import date, timedelta
 
 from . import company, config, service
 from .catalog import BY_ID
-from .sources import earnings, ft, options, prices, sec, stocks
+from .sources import earnings, ft, metals, options, prices, sec, stocks
 from .sources.http import SourceError
 
 
@@ -21,12 +21,13 @@ def main() -> int:
         return {ticker: [(d, c + p) for d, c, p in days]}
     jobs |= {f"OCC options {t}": (lambda t=t: option_days(t)) for t in service.TICKERS}
     if config.TIINGO_API_KEY:
-        jobs["Tiingo"] = lambda: stocks.fetch(service.TICKERS)
+        jobs |= {f"Tiingo {t}": (lambda t=t: stocks.fetch(t)) for t in service.TICKERS}
     else:
         print("skip  Tiingo                   TIINGO_API_KEY is not set")
     if config.ALPHA_VANTAGE_API_KEY:
         jobs["Alpha Vantage"] = lambda: {"earnings": [
-            (r["date"], 0) for r in earnings.fetch(service.TICKERS)]}
+            (r["date"], 0) for r in earnings.fetch(service.STOCKS)]}
+        jobs |= {f"Alpha Vantage {m}": (lambda m=m: metals.fetch(m)) for m in ("GOLD", "SILVER")}
     else:
         print("skip  Alpha Vantage            ALPHA_VANTAGE_API_KEY is not set")
     failed = 0
@@ -52,7 +53,7 @@ def main() -> int:
     except Exception as error:
         failed, ciks = failed + 1, {}
         print(f"FAIL  {'SEC company list':24} {error}")
-    for ticker in service.TICKERS if ciks else []:
+    for ticker in service.STOCKS if ciks else []:
         name = BY_ID[ticker.lower()].name
         try:
             data = sec.fetch_company(ciks[ticker], name)

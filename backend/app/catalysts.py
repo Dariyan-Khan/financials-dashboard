@@ -33,6 +33,12 @@ _2027 = [
      _FRANKFURT, "https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html",
      "02-04 03-18 04-29 06-10 07-22 09-09 10-28 12-16"),
 ]
+# Which of these matter most to commodities: gold follows US interest rates.
+_FOR_COMMODITIES = {"Fed", "CPI", "Jobs"}
+# US holidays on a Monday, which delay that week's oil report to Thursday at noon.
+_HOLIDAY_MONDAYS = {date(2027, 1, 18), date(2027, 2, 15), date(2027, 5, 31), date(2027, 7, 5),
+                    date(2027, 9, 6), date(2027, 10, 11)}
+_CROPS = "01-12 02-10 03-10 04-09 05-12 06-11 07-09 08-12 09-10 10-08 11-10 12-10"
 LAST_ENTERED = date(2027, 12, 31)
 # Third Fridays when New York is closed, so options expire the day before.
 _CLOSED = {date(2027, 6, 18)}
@@ -64,13 +70,42 @@ def market_events(start: date, end: date) -> list[dict]:
     return [e for e in out if start.isoformat() <= e["date"] <= end.isoformat()]
 
 
+def commodity_events(start: date, end: date) -> list[dict]:
+    out = [e for e in market_events(start, end) if e["short"] in _FOR_COMMODITIES]
+    monday = start - timedelta(days=start.weekday())
+    while monday <= end:
+        late = monday in _HOLIDAY_MONDAYS
+        day = monday + timedelta(days=3 if late else 2)
+        out.append({"date": day.isoformat(), "kind": "commodity", "short": "Oil",
+                    "title": "US oil stocks", "id": None,
+                    "detail": "Weekly change in crude held in storage. A surprise moves oil.",
+                    "url": "https://www.eia.gov/petroleum/supply/weekly/",
+                    "at": datetime.combine(day, time(12) if late else time(10, 30),
+                                           _NEW_YORK).isoformat()})
+        monday += timedelta(days=7)
+    for text in _CROPS.split():
+        day = date.fromisoformat(f"2027-{text}")
+        out.append({"date": day.isoformat(), "kind": "commodity", "short": "Crops",
+                    "title": "US crop report (WASDE)", "id": None,
+                    "detail": "Monthly forecasts of supply and demand. The big one for corn.",
+                    "url": "https://www.usda.gov/about-usda/general-information/staff-offices/"
+                           "office-chief-economist/commodity-markets/wasde-report",
+                    "at": datetime.combine(day, time(12), _NEW_YORK).isoformat()})
+    # A Sunday, so it is shown on the Monday, when markets first react.
+    out.append({"date": "2027-06-07", "kind": "commodity", "short": "OPEC+", "id": None, "at": None,
+                "title": "OPEC+ ministers meet", "url": "https://www.opec.org",
+                "detail": "They meet on Sunday 6 June, or earlier if they choose, to set oil "
+                          "output."})
+    return [e for e in out if start.isoformat() <= e["date"] <= end.isoformat()]
+
+
 def _reports() -> tuple[list[dict], str | None]:
     if config.DEMO:
-        return demo.earnings_dates(service.TICKERS), None
+        return demo.earnings_dates(service.STOCKS), None
     if not config.ALPHA_VANTAGE_API_KEY or not service.has_stocks():
         return [], None
     data, problem = store.load(f"earnings_{service.STOCKS_ID}",
-                               lambda: earnings.fetch(service.TICKERS), earnings.CACHE_TTL)
+                               lambda: earnings.fetch(service.STOCKS), earnings.CACHE_TTL)
     return data or [], problem
 
 
@@ -87,14 +122,16 @@ def _earnings_event(row: dict) -> dict:
             "id": stock.id, "at": None}
 
 
-def upcoming() -> dict:
+def upcoming(page: str = "equities") -> dict:
     start = date.today()
     end = start + timedelta(days=DAYS)
-    rows, problem = _reports()
-    events = market_events(start, end) + [
+    stocks = page == "equities"
+    rows, problem = _reports() if stocks else ([], None)
+    events = (market_events if stocks else commodity_events)(start, end) + [
         _earnings_event(r) for r in rows if start.isoformat() <= r["date"] <= end.isoformat()]
     return {"start": start.isoformat(), "end": end.isoformat(),
             "events": sorted(events, key=lambda e: (e["date"], e["kind"] != "market", e["short"])),
+            "page": page,
             "has_earnings": config.DEMO or bool(config.ALPHA_VANTAGE_API_KEY),
             "missing_after": LAST_ENTERED.isoformat() if end > LAST_ENTERED else None,
             "problem": problem}

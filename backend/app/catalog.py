@@ -12,6 +12,7 @@ Change = Literal["pct", "bp", "pts"]
 PAGES = [
     {"id": "digest", "name": "Digest", "groups": []},
     {"id": "equities", "name": "Equities", "groups": [
+        {"id": "etfs", "name": "Index ETFs"},
         {"id": "indices", "name": "US indices"},
         {"id": "sectors", "name": "Your sectors"},
         {"id": "bellwethers", "name": "Bellwether stocks"},
@@ -22,8 +23,9 @@ PAGES = [
         {"id": "credit", "name": "Credit, as a cross-check"},
     ]},
     {"id": "commodities", "name": "Commodities", "groups": [
-        {"id": "energy", "name": "Energy"},
-        {"id": "metals", "name": "Precious metals"},
+        {"id": "commodities", "name": "Main commodities, as fund share prices"},
+        {"id": "energy", "name": "More on energy"},
+        {"id": "metals", "name": "More on precious metals"},
     ]},
     {"id": "rates", "name": "Rates & inflation", "groups": [
         {"id": "yields", "name": "Government yields"},
@@ -44,7 +46,7 @@ class Indicator:
     name: str
     group: str
     change: Change
-    source: str  # fred | boe | ecb_fx | bundesbank | tiingo | derived
+    source: str  # fred | boe | ecb_fx | bundesbank | tiingo | metals | derived
     key: str  # the publisher's series code, or the formula for derived series
     why: str
     unit: str = ""  # shown after the value
@@ -54,6 +56,8 @@ class Indicator:
     max_age: int = 5
     rank: bool = True  # include in "What moved most"
     sector: str = ""  # for a bellwether stock, the id of the sector it speaks for
+    spot: str = ""  # for a commodity fund, the id of the row with the price itself
+    per: str = ""  # for a spot price, what one unit is
     shares: float = 0  # for a bellwether stock, billions of shares: sizes the heat map
 
 
@@ -63,6 +67,12 @@ class Indicator:
 SHARES_AS_OF = "2026-12-24"
 
 
+def _fund(ticker: str, name: str, group: str, why: str, spot: str = "") -> Indicator:
+    # Index ETFs would repeat the indices in "What moved most". Commodities would not.
+    return Indicator(ticker.lower(), name, group, "pct", "tiingo", ticker, why,
+                     rank=group == "commodities", spot=spot)
+
+
 def _stock(ticker: str, name: str, sector: str, shares: float, why: str) -> Indicator:
     # Left out of "What moved most", where 29 stocks would crowd out the markets.
     return Indicator(ticker.lower(), name, "bellwethers", "pct", "tiingo", ticker, why,
@@ -70,6 +80,39 @@ def _stock(ticker: str, name: str, sector: str, shares: float, why: str) -> Indi
 
 
 CATALOG: list[Indicator] = [
+    # Funds that track an index or a commodity. Unlike the free index and spot
+    # prices below, these are never a week old, and they have options.
+    _fund("SPY", "S&P 500 ETF", "etfs", "Follows the 500 or so largest US companies. The most "
+          "traded fund in the world."),
+    _fund("QQQ", "Nasdaq 100 ETF", "etfs", "Follows the Nasdaq 100, which is mostly tech."),
+    _fund("DIA", "Dow Jones ETF", "etfs", "Follows the 30 companies in the Dow."),
+    _fund("IWM", "Russell 2000 ETF", "etfs", "Follows smaller US companies, which depend more on "
+          "the US economy and borrowing costs."),
+    _fund("RSP", "Equal weight ETF", "etfs", "The S&P 500 with every company counted equally. When "
+          "it lags SPY, a few giants are doing the work."),
+    _fund("VGK", "Europe ETF", "etfs", "Large European companies, including the UK, in dollars."),
+    _fund("EWU", "UK ETF", "etfs", "Large UK companies, in dollars, so it moves with the pound."),
+    _fund("EWJ", "Japan ETF", "etfs", "Japanese companies, in dollars, so it moves with the yen."),
+    _fund("EEM", "Emerging mkts ETF", "etfs", "Companies in emerging markets such as China, Taiwan "
+          "and India, in dollars."),
+    _fund("FXI", "China ETF", "etfs", "Large Chinese companies listed in Hong Kong, in dollars."),
+    _fund("GLD", "Gold", "commodities", "Tracked by the GLD fund, which holds gold bars. The price "
+          "is for one share of the fund, not an ounce.", "gold"),
+    _fund("SLV", "Silver", "commodities", "Tracked by the SLV fund, which holds silver bars. The "
+          "price is for one share of the fund, not an ounce.", "silver"),
+    _fund("BNO", "Brent crude", "commodities", "The world's main oil price, tracked by the BNO "
+          "fund. It holds futures, so over months it can drift from the price of a barrel.",
+          "brent"),
+    _fund("USO", "WTI crude", "commodities", "The US oil price, tracked by the USO fund. It holds "
+          "futures, so over months it can drift from the price of a barrel.", "wti"),
+    _fund("CPER", "Copper", "commodities", "A read on world growth, tracked by the CPER fund. It "
+          "holds futures, so over months it can drift from the price of the metal."),
+    _fund("UNG", "Natural gas", "commodities", "US gas, tracked by the UNG fund. The cost of "
+          "renewing its futures drags it down over time, so trust short moves more than long.",
+          "natgas"),
+    _fund("CORN", "Corn", "commodities", "The largest US crop, used for animal feed and fuel. "
+          "Tracked by the CORN fund. It holds futures, so over months it can drift from the price "
+          "of a bushel."),
     # Equities
     Indicator("spx", "S&P 500", "indices", "pct", "fred", "SP500",
               "About 500 of the largest US companies, weighted by size. This is what most people "
@@ -235,19 +278,23 @@ CATALOG: list[Indicator] = [
               "partners. Up means a stronger dollar. Published weekly, and not the same as DXY.",
               "", 2, 12),
     # Commodities and crypto
-    Indicator("brent", "Brent crude", "energy", "pct", "fred", "DCOILBRENTEU",
+    Indicator("brent", "Brent, per barrel", "energy", "pct", "fred", "DCOILBRENTEU",
               "The world's main oil price, in dollars a barrel. Feeds into inflation and energy "
-              "shares. Can be up to a week old.", "", 2, 12),
-    Indicator("wti", "WTI crude", "energy", "pct", "fred", "DCOILWTICO",
-              "The US benchmark, in dollars a barrel. Published about a week late.", "", 2, 12),
-    Indicator("natgas", "US natural gas", "energy", "pct", "fred", "DHHNGSP",
+              "shares. Can be up to a week old.", "", 2, 12, per="barrel"),
+    Indicator("wti", "WTI, per barrel", "energy", "pct", "fred", "DCOILWTICO",
+              "The US benchmark, in dollars a barrel. Published about a week late.",
+          "", 2, 12, per="barrel"),
+    Indicator("natgas", "US gas, spot price", "energy", "pct", "fred", "DHHNGSP",
               "Henry Hub spot price. Driven by weather, so big moves are normal. "
-              "Published about a week late.", "", 2, 12),
+              "Published about a week late.", "", 2, 12, per="million BTU"),
     Indicator("ovx", "Oil volatility", "energy", "pts", "fred", "OVXCLS",
               "OVX: the VIX of crude oil."),
+    Indicator("gold", "Gold, per ounce", "metals", "pct", "metals", "GOLD",
+              "The price of the metal itself, in dollars.", rank=False, per="ounce"),
+    Indicator("silver", "Silver, per ounce", "metals", "pct", "metals", "SILVER",
+              "The price of the metal itself, in dollars.", rank=False, per="ounce"),
     Indicator("miners", "Gold and silver miners", "metals", "pct", "fred", "NASDAQXAU",
-              "Shares, not metal: they usually move with gold, but by more. No free "
-              "official source gives a daily gold price."),
+              "Shares, not metal: they usually move with gold, but by more."),
     Indicator("gvz", "Gold volatility", "metals", "pts", "fred", "GVZCLS",
               "GVZ: the VIX of gold. It says how nervous the gold market is, not which way."),
     Indicator("btc", "Bitcoin", "coins", "pct", "fred", "CBBTCUSD",
