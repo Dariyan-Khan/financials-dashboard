@@ -54,6 +54,14 @@ def _unusual(move: tuple[float, float | None] | None, limit: float = UNUSUAL) ->
     return move is not None and move[1] is not None and abs(move[1]) >= limit
 
 
+def _split_title(factor: float) -> str:
+    if not service.is_split(factor):
+        return "Spun off a business, or paid out shares"
+    if factor > 1:
+        return f"Split each share into {factor:g}"
+    return f"Merged every {1 / factor:g} shares into one"
+
+
 def _events(filings: list[dict], splits: Points, moves: dict) -> list[dict]:
     """What to mark on the chart, oldest first."""
     out = []
@@ -72,7 +80,7 @@ def _events(filings: list[dict], splits: Points, moves: dict) -> list[dict]:
             out.append(base | {"kind": "filing", "title": maybe})
     for day, factor in splits:
         out.append({"date": day, "kind": "split", "url": None,
-                    "title": f"Split its shares {factor:g} for 1",
+                    "title": _split_title(factor),
                     "detail": "Earlier prices are adjusted to match."})
     order = {d: n for n, d in enumerate(moves)}
     taken = {order[e["date"]] for e in out if e["date"] in order}

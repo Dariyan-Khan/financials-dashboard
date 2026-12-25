@@ -191,3 +191,19 @@ def test_unusual_puts_are_flagged(monkeypatch):
     monkeypatch.setattr(config, "DEMO", True)
     body = TestClient(app).get("/api/company/nvda/options").json()
     assert {c["name"]: c["unusual"] for c in body["compared"]}["Puts for each call"]
+
+
+@pytest.mark.parametrize(("factor", "title"), [
+    (10, "Split each share into 10"), (1.5, "Split each share into 1.5"),
+    (0.05, "Merged every 20 shares into one"),
+    (1.241, "Spun off a business, or paid out shares")])
+def test_spin_offs_are_not_called_splits(factor, title):
+    assert company._split_title(factor) == title
+
+
+def test_company_value_allows_for_later_splits_only(monkeypatch):
+    found = [("2024-06-10", 10.0), ("2027-02-01", 1.2), ("2027-03-01", 4.0)]
+    monkeypatch.setattr(company.service, "splits", lambda _: found)
+    nvda = BY_ID["nvda"]
+    assert company.service._company_value(nvda, 50) == pytest.approx(nvda.shares * 200)
+    assert company.service._company_value(BY_ID["spx"], 50) is None

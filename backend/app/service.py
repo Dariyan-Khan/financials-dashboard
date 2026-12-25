@@ -5,7 +5,7 @@ from datetime import UTC, date, datetime, timedelta
 from zlib import crc32
 
 from . import analytics, config, demo, store
-from .catalog import BY_ID, CATALOG, PAGE_OF, PAGES, Indicator
+from .catalog import BY_ID, CATALOG, PAGE_OF, PAGES, SHARES_AS_OF, Indicator
 from .sources import ft, prices, stocks
 
 Points = analytics.Points
@@ -74,7 +74,25 @@ def _download(source: str, key: str) -> tuple[Points, str | None]:
 
 
 def splits(ticker: str) -> Points:
+    """Splits, and spin-offs, which price data also records as odd-sized splits."""
     return [] if config.DEMO else _download("tiingo", f"{ticker} splits")[0]
+
+
+def is_split(factor: float) -> bool:
+    """Real splits use simple ratios, such as 10 for 1 or 3 for 2, or the reverse."""
+    ratio = max(factor, 1 / factor)
+    return ratio >= 1.5 and abs(ratio * 2 - round(ratio * 2)) < 0.001
+
+
+def _company_value(indicator: Indicator, price: float) -> float | None:
+    """Roughly what the company is worth, in billions of dollars."""
+    if not indicator.shares:
+        return None
+    value = indicator.shares * price
+    for day, factor in splits(indicator.key):
+        if day > SHARES_AS_OF and is_split(factor):
+            value *= factor
+    return value
 
 
 def _needed(ids: list[str]) -> dict[str, tuple[str, str]]:
@@ -135,7 +153,7 @@ def _describe(indicator: Indicator, points: Points) -> dict:
         "unit": indicator.unit, "decimals": indicator.decimals, "change": indicator.change,
         "why": indicator.why, "source": SOURCE_NAMES[indicator.source], "key": indicator.key,
         "value": None, "as_of": None, "late": False, "changes": {}, "z": None, "outlier": None,
-        "range": None, "spark": [],
+        "range": None, "spark": [], "size": None,
     }
     if not points:
         return out
@@ -143,6 +161,7 @@ def _describe(indicator: Indicator, points: Points) -> dict:
     late = (date.today() - date.fromisoformat(as_of)).days > indicator.max_age
     out.update(
         value=points[-1][1], as_of=as_of, late=late,
+        size=_company_value(indicator, points[-1][1]),
         changes=analytics.changes(points, indicator.change, indicator.unit),
         # A late number is not today's news, so it is not ranked.
         z=analytics.unusualness(points, indicator.change) if indicator.rank and not late else None,

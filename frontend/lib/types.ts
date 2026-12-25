@@ -22,6 +22,8 @@ export type Indicator = {
   outlier: { size: number; text: string } | null;
   range: { low: number; high: number; position: number } | null;
   spark: number[];
+  /** For a stock, roughly what the company is worth, in billions of dollars. */
+  size: number | null;
 };
 
 export type Signal = {

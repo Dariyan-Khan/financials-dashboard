@@ -54,12 +54,19 @@ class Indicator:
     max_age: int = 5
     rank: bool = True  # include in "What moved most"
     sector: str = ""  # for a bellwether stock, the id of the sector it speaks for
+    shares: float = 0  # for a bellwether stock, billions of shares: sizes the heat map
 
 
-def _stock(ticker: str, name: str, sector: str, why: str) -> Indicator:
+# When the share counts below were looked up. Later share splits are allowed for,
+# and buybacks change them slowly, so once a year is often enough to update them.
+# For companies listed abroad, they are in units of the New York share.
+SHARES_AS_OF = "2026-12-24"
+
+
+def _stock(ticker: str, name: str, sector: str, shares: float, why: str) -> Indicator:
     # Left out of "What moved most", where 29 stocks would crowd out the markets.
     return Indicator(ticker.lower(), name, "bellwethers", "pct", "tiingo", ticker, why,
-                     rank=False, sector=sector)
+                     rank=False, sector=sector, shares=shares)
 
 
 CATALOG: list[Indicator] = [
@@ -96,38 +103,51 @@ CATALOG: list[Indicator] = [
     Indicator("financials", "Financials", "sectors", "pct", "fred", "NASDAQNQUSB30",
               "Banks, insurers and payment companies. Banks tend to like a steeper yield curve."),
     # Bellwethers: change a sector's names here. Tiingo covers US listings only.
-    _stock("NVDA", "Nvidia", "ai", "AI chips. The clearest read on spending on AI."),
-    _stock("TSM", "TSMC", "ai", "Makes most advanced chips. Its monthly sales are an early read "
+    _stock("NVDA", "Nvidia", "ai", 23.99, "AI chips. The clearest read on spending on AI."),
+    _stock("TSM", "TSMC", "ai", 5.185,
+           "Makes most advanced chips. Its monthly sales are an early read "
            "on AI demand."),
-    _stock("ASML", "ASML", "ai", "Makes the machines that make chips, so its orders look ahead."),
-    _stock("MSFT", "Microsoft", "ai", "Its data centre budget sets the pace for AI suppliers."),
-    _stock("GOOGL", "Alphabet", "tmt", "Search and YouTube adverts, and cloud."),
-    _stock("META", "Meta", "tmt", "Digital advertising, and heavy AI spending."),
-    _stock("AAPL", "Apple", "tmt", "Demand for phones and other devices."),
-    _stock("NFLX", "Netflix", "tmt", "Streaming, for the media part of TMT."),
-    _stock("TMUS", "T-Mobile US", "tmt", "Mobile phone competition, for the telecoms part of TMT."),
-    _stock("CAT", "Caterpillar", "industrials", "Construction and mining around the world."),
-    _stock("GE", "GE Aerospace", "industrials", "Aircraft engines and their servicing."),
-    _stock("DE", "Deere", "industrials", "Farm machinery, so farmers' incomes and crop prices."),
-    _stock("FDX", "FedEx", "industrials", "Parcels and freight, an early read on activity."),
-    _stock("LLY", "Eli Lilly", "healthcare", "Obesity and diabetes drugs."),
-    _stock("UNH", "UnitedHealth", "healthcare", "Health insurance and the cost of care."),
-    _stock("JNJ", "Johnson & Johnson", "healthcare", "Drugs and medical devices. Reports early."),
-    _stock("AZN", "AstraZeneca", "healthcare", "A UK drug maker. This is its New York price, in "
+    _stock("ASML", "ASML", "ai", 0.388,
+           "Makes the machines that make chips, so its orders look ahead."),
+    _stock("MSFT", "Microsoft", "ai", 7.426,
+           "Its data centre budget sets the pace for AI suppliers."),
+    _stock("GOOGL", "Alphabet", "tmt", 12.29, "Search and YouTube adverts, and cloud."),
+    _stock("META", "Meta", "tmt", 2.555, "Digital advertising, and heavy AI spending."),
+    _stock("AAPL", "Apple", "tmt", 14.53, "Demand for phones and other devices."),
+    _stock("NFLX", "Netflix", "tmt", 4.106, "Streaming, for the media part of TMT."),
+    _stock("TMUS", "T-Mobile US", "tmt", 1.059,
+           "Mobile phone competition, for the telecoms part of TMT."),
+    _stock("CAT", "Caterpillar", "industrials", 0.458, "Construction and mining around the world."),
+    _stock("GE", "GE Aerospace", "industrials", 1.033, "Aircraft engines and their servicing."),
+    _stock("DE", "Deere", "industrials", 0.27,
+           "Farm machinery, so farmers' incomes and crop prices."),
+    _stock("FDX", "FedEx", "industrials", 0.234, "Parcels and freight, an early read on activity."),
+    _stock("LLY", "Eli Lilly", "healthcare", 0.89, "Obesity and diabetes drugs."),
+    _stock("UNH", "UnitedHealth", "healthcare", 0.896, "Health insurance and the cost of care."),
+    _stock("JNJ", "Johnson & Johnson", "healthcare", 2.407,
+           "Drugs and medical devices. Reports early."),
+    _stock("AZN", "AstraZeneca", "healthcare", 1.561,
+           "A UK drug maker. This is its New York price, in "
            "dollars."),
-    _stock("WMT", "Walmart", "consumer", "Everyday spending, and whether shoppers trade down."),
-    _stock("AMZN", "Amazon", "consumer", "Online shopping, though much of its profit is cloud."),
-    _stock("HD", "Home Depot", "consumer", "Housing and big home projects."),
-    _stock("PG", "Procter & Gamble", "consumer", "Household brands: can they still raise prices?"),
-    _stock("XOM", "ExxonMobil", "energy_eq", "The largest US oil company."),
-    _stock("CVX", "Chevron", "energy_eq", "Oil and gas, much of it from US shale."),
-    _stock("SHEL", "Shell", "energy_eq", "A UK oil and gas company. This is its New York price, in "
+    _stock("WMT", "Walmart", "consumer", 7.918,
+           "Everyday spending, and whether shoppers trade down."),
+    _stock("AMZN", "Amazon", "consumer", 10.81,
+           "Online shopping, though much of its profit is cloud."),
+    _stock("HD", "Home Depot", "consumer", 0.998, "Housing and big home projects."),
+    _stock("PG", "Procter & Gamble", "consumer", 2.318,
+           "Household brands: can they still raise prices?"),
+    _stock("XOM", "ExxonMobil", "energy_eq", 4.079, "The largest US oil company."),
+    _stock("CVX", "Chevron", "energy_eq", 1.951, "Oil and gas, much of it from US shale."),
+    _stock("SHEL", "Shell", "energy_eq", 2.801,
+           "A UK oil and gas company. This is its New York price, in "
            "dollars."),
-    _stock("SLB", "SLB", "energy_eq", "Oilfield services, so what producers spend on drilling."),
-    _stock("JPM", "JPMorgan", "financials", "The largest US bank. Opens each earnings season."),
-    _stock("GS", "Goldman Sachs", "financials", "Dealmaking and trading."),
-    _stock("BLK", "BlackRock", "financials", "Where investors are putting their money."),
-    _stock("V", "Visa", "financials", "Card spending around the world."),
+    _stock("SLB", "SLB", "energy_eq", 1.49,
+           "Oilfield services, so what producers spend on drilling."),
+    _stock("JPM", "JPMorgan", "financials", 2.656,
+           "The largest US bank. Opens each earnings season."),
+    _stock("GS", "Goldman Sachs", "financials", 0.288, "Dealmaking and trading."),
+    _stock("BLK", "BlackRock", "financials", 0.154, "Where investors are putting their money."),
+    _stock("V", "Visa", "financials", 1.864, "Card spending around the world."),
     # Industries
     Indicator("semis", "Semiconductors", "themes", "pct", "fred", "NASDAQSOX",
               "The PHLX index. Often leads technology in both directions."),

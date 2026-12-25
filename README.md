@@ -95,6 +95,10 @@ Tap a stock to open its page:
 - **Important news**, only when there is some. A filing counts if the SEC treats the event as major, or if the shares also moved at least twice a typical day. An FT headline counts only if it names the company and the shares moved that much.
 - **Earnings**: reported figures against a year earlier, the share price reaction, and links to the report and announcement. Foreign companies file yearly rather than quarterly.
 
+### Heat map
+
+Tiles are sized by company value: the latest price times the share counts in `backend/app/catalog.py`, which are worth updating once a year. Areas follow the square root of that value, so small companies stay readable.
+
 ### Sectors
 
 The seven sectors are our own: AI, TMT, Industrials, Healthcare, Consumer, Energy and Financials. Each follows a Nasdaq index of the whole sector rather than an average of its bellwethers, so one stock cannot move it alone. TMT is 95% technology and 5% telecoms, and Consumer is 75% discretionary and 25% staples. Those weights are rough shares by size, set by hand in `backend/app/service.py`. The stocks are listed in `backend/app/catalog.py`.

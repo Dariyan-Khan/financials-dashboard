@@ -11,6 +11,7 @@ from .sources.http import SourceError
 
 _locks: dict[str, threading.Lock] = {}
 _guard = threading.Lock()
+_parsed: dict[str, tuple[tuple[str, int], tuple[float, Any]]] = {}  # files already read
 _failed: dict[str, tuple[float, str]] = {}
 FAILURE_PAUSE = 120  # seconds before a failed source is tried again
 
@@ -25,9 +26,14 @@ def _path(key: str):
 
 
 def _read(key: str) -> tuple[float, Any] | None:
+    path = _path(key)
     try:
-        saved = json.loads(_path(key).read_text())
-        return saved["at"], saved["data"]
+        stamp = (str(path), path.stat().st_mtime_ns)
+        if key in _parsed and _parsed[key][0] == stamp:
+            return _parsed[key][1]
+        saved = json.loads(path.read_text())
+        _parsed[key] = (stamp, (saved["at"], saved["data"]))
+        return _parsed[key][1]
     except (OSError, ValueError, KeyError):
         return None
 
