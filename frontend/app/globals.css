@@ -280,3 +280,31 @@ th.number { text-align: right; }
 .treemap .tile-heat .alert { top: 0.25rem; right: 0.25rem; width: 0.4375rem; height: 0.4375rem; }
 .treemap-label { position: absolute; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.75rem; line-height: 18px; color: var(--ink-2); }
 .treemap-label b { font-weight: 650; color: var(--ink); }
+
+/* Calendar */
+.calendar { display: grid; gap: 1.25rem 2rem; margin-top: 0.5rem; }
+@media (min-width: 56rem) { .calendar { grid-template-columns: 3fr 2fr; } }
+.calendar-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem; }
+.calendar-bar .button { width: 2.75rem; padding: 0; text-align: center; font-size: 1.25rem; }
+.calendar-days { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; }
+.calendar-days > span { text-align: center; }
+.calendar-days button {
+  display: flex; flex-direction: column; align-items: stretch; gap: 2px; min-height: 4.75rem; padding: 0.25rem;
+  border: 1px solid var(--line); border-radius: 6px; font-variant-numeric: tabular-nums;
+}
+.calendar-days button:disabled { cursor: default; }
+.calendar-days button:not(:disabled):hover { border-color: var(--ink-2); }
+.calendar-days button[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.calendar-days .date { font-size: 0.8125rem; line-height: 1.2; color: var(--ink-2); }
+.calendar-days .today .date { color: var(--ink); font-weight: 700; text-decoration: underline; }
+.calendar-days .outside { opacity: 0.45; }
+.chip { padding: 0 0.25rem; border-radius: 3px; overflow: hidden; font-size: 0.6875rem; font-weight: 600; line-height: 1.0625rem; text-overflow: ellipsis; white-space: nowrap; }
+.chip.earnings, .swatch.earnings { background: #1b64be; color: #fff; }
+.chip.market, .swatch.market { background: var(--watch); color: #182026; }
+.stack-key .swatch.market { background: var(--ink-2); }
+.chip.more { color: var(--ink-2); }
+.catalysts li { display: flex; gap: 0.625rem; padding: 0.625rem 0; border-top: 1px solid var(--line); }
+.catalysts li:first-child { border-top: 0; }
+.catalysts .swatch { flex: none; margin: 0.4375rem 0 0; }
+.catalysts a, .catalysts button, .catalysts b { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.catalysts b { text-decoration: none; }

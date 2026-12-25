@@ -2,22 +2,34 @@
 # Starts the dashboard and opens it. Run ./start.command, or double-click it on a Mac.
 #   --phone   also let phones on the same Wi-Fi open it (home networks only)
 #   --live    like --phone, and installs new versions from GitHub as they arrive
-#   --key     save your Tiingo key and email, which turn on the bellwether stocks
+#   --key     save your free keys and email, which turn on stocks, filings and earnings dates
 cd "$(dirname "$0")" || exit 1
 
 if [ "$1" = "--key" ]; then
-  echo "Copy your key from https://www.tiingo.com/account/api/token"
-  read -rsp "Paste it here (nothing will show): " key; echo
-  [[ "$key" =~ ^[A-Za-z0-9]{20,}$ ]] || { echo "That does not look like a Tiingo key."; exit 1; }
+  saved() { sed -n "s/^$1=//p" backend/.env 2>/dev/null | tail -1; }
+  bad() { echo "$1 Nothing was saved."; exit 1; }
+  echo "Press Enter at any question to keep what is already saved, or to skip it."
   echo
-  echo "For filings and earnings, the SEC needs a contact email. It is saved here and sent only to them."
-  read -rp "Your email (or press Enter to skip): " email
+  echo "1. Share prices. Copy your key from https://www.tiingo.com/account/api/token"
+  read -rsp "   Paste it here (nothing will show): " tiingo; echo
+  tiingo=${tiingo:-$(saved TIINGO_API_KEY)}
+  [ -z "$tiingo" ] || [[ "$tiingo" =~ ^[A-Za-z0-9]{20,}$ ]] || bad "That does not look like a Tiingo key."
+  echo
+  echo "2. Filings and earnings reports. The SEC needs a contact email, which is sent only to them."
+  read -rp "   Your email: " email
+  email=${email:-$(saved SEC_CONTACT)}
   [ -z "$email" ] || [[ "$email" =~ ^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$ ]] \
-    || { echo "That does not look like an email address."; exit 1; }
+    || bad "That does not look like an email address."
+  echo
+  echo "3. Upcoming earnings dates. Get a free key from https://www.alphavantage.co/support/#api-key"
+  read -rsp "   Paste it here (nothing will show): " alpha; echo
+  alpha=${alpha:-$(saved ALPHA_VANTAGE_API_KEY)}
+  [ -z "$alpha" ] || [[ "$alpha" =~ ^[A-Za-z0-9]{8,}$ ]] || bad "That does not look like an Alpha Vantage key."
   umask 077
-  { grep -vE '^(TIINGO_API_KEY|SEC_CONTACT)=' backend/.env 2>/dev/null
-    echo "TIINGO_API_KEY=$key"; echo "SEC_CONTACT=$email"; } >backend/.env.new \
-    && mv backend/.env.new backend/.env || { echo "The key could not be saved."; exit 1; }
+  { grep -vE '^(TIINGO_API_KEY|SEC_CONTACT|ALPHA_VANTAGE_API_KEY)=' backend/.env 2>/dev/null
+    echo "TIINGO_API_KEY=$tiingo"; echo "SEC_CONTACT=$email"; echo "ALPHA_VANTAGE_API_KEY=$alpha"
+  } >backend/.env.new && mv backend/.env.new backend/.env \
+    || { echo "The answers could not be saved."; exit 1; }
   echo; echo "Saved. If the dashboard is running, stop it and start it again."
   exit 0
 fi

@@ -4,7 +4,7 @@ import re
 from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from . import analytics, config, demo, service, store
+from . import analytics, catalysts, config, demo, service, store
 from .catalog import BY_ID, Indicator
 from .sources import options, sec
 
@@ -241,5 +241,6 @@ def page(id_: str) -> dict:
         "volatility": analytics.decompose(points, series["spx"], series[indicator.sector]),
         "news": _news(indicator, events, service.news()["items"], moves),
         "earnings": _earnings(data, moves),
+        "next_results": catalysts.next_results(id_),
         "problems": problems,
     }

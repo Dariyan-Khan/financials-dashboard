@@ -84,3 +84,16 @@ def option_days(ticker: str) -> list[tuple[str, float, float]]:
         rng.gauss(0, .3)))) for d, _ in series(ticker)[-280:]]
     day, calls, _ = days[-1]
     return [*days[:-1], (day, calls, calls * 2)]
+
+
+def earnings_dates(tickers: list[str]) -> list[dict]:
+    """Invented dates, bunched a few weeks ahead as a real season is."""
+    rng = random.Random("season")
+    out = []
+    for ticker in tickers:
+        day = date.today() + timedelta(days=rng.randint(17, 48))
+        day -= timedelta(days=max(0, day.weekday() - 4))
+        out.append({"ticker": ticker, "date": day.isoformat(), "currency": "USD",
+                    "when": rng.choice(["before", "after"]),
+                    "estimate": round(rng.uniform(.5, 9), 2)})
+    return out

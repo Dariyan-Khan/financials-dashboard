@@ -6,7 +6,7 @@ import type { Company, Compared, Indicator, OptionVolume, Report } from "@/lib/t
 import { LineChart } from "./LineChart";
 import { SeriesChart } from "./SeriesChart";
 
-function useJson<T>(url: string) {
+export function useJson<T>(url: string) {
   const [body, setBody] = useState<T | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -49,6 +49,12 @@ export function CompanyView({ indicator: i }: { indicator: Indicator }) {
           ))}
         </ul>
         {i.outlier && <p><span className="watch">Unusual</span> {i.outlier.text}.</p>}
+        {body?.next_results && (
+          <p>
+            <b>Next results expected {formatDay(body.next_results.date)}.</b>{" "}
+            {body.next_results.detail}
+          </p>
+        )}
         <SeriesChart indicator={i} events={body?.events} start="YTD" />
         {body?.filings_since && (
           <p className="muted small">Filings are marked from {formatDay(body.filings_since, true)}.</p>

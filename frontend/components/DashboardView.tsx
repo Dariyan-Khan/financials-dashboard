@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { formatAge } from "@/lib/format";
 import type { Dashboard, News, Period } from "@/lib/types";
+import { CatalystCalendar } from "./CatalystCalendar";
 import { CompanyView } from "./CompanyView";
 import { Glance } from "./Glance";
 import { HeatMap } from "./HeatMap";
@@ -144,6 +145,7 @@ export function DashboardView() {
                   period={period}
                   onSelect={show}
                 />
+                <CatalystCalendar onSelect={show} />
                 <SectorBars indicators={data.indicators} period={period} onSelect={show} />
               </>
             )}

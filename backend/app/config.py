@@ -23,6 +23,7 @@ DEMO = os.getenv("DEMO", "0") == "1"
 CACHE_TTL = int(os.getenv("CACHE_TTL", "3600"))
 CACHE_DIR = Path(os.getenv("CACHE_DIR", str(ROOT / ".cache")))
 FT_MYFT_RSS_URL = os.getenv("FT_MYFT_RSS_URL", "")
+ALPHA_VANTAGE_API_KEY = os.getenv("ALPHA_VANTAGE_API_KEY", "")
 TIINGO_API_KEY = os.getenv("TIINGO_API_KEY", "")
 # The SEC serves automated readers only if they give a contact email address.
 SEC_CONTACT = os.getenv("SEC_CONTACT", "")

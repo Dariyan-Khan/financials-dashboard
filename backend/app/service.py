@@ -47,7 +47,7 @@ _CYCLICAL = [f"fred:NASDAQNQUSB{n}" for n in (10, 30, 40, 50, 55)]
 _DEFENSIVE = [f"fred:NASDAQNQUSB{n}" for n in (20, 45, 65)]
 TICKERS = [i.key for i in CATALOG if i.source == "tiingo"]
 # Part of the saved file's name, so a changed list downloads at once.
-_STOCKS_ID = f"{crc32(' '.join(TICKERS).encode()):08x}"
+STOCKS_ID = f"{crc32(' '.join(TICKERS).encode()):08x}"
 SOURCE_NAMES = {"fred": "FRED", "boe": "Bank of England", "ecb_fx": "ECB",
                 "bundesbank": "Bundesbank", "tiingo": "Tiingo", "derived": "Calculated"}
 
@@ -66,7 +66,7 @@ def _download(source: str, key: str) -> tuple[Points, str | None]:
     if source == "fred":
         data, problem = store.load(f"fred_{key}", lambda: prices.fetch_fred(key))
     elif source == "tiingo":
-        data, problem = store.load(f"stocks2_{_STOCKS_ID}", lambda: stocks.fetch(TICKERS),
+        data, problem = store.load(f"stocks2_{STOCKS_ID}", lambda: stocks.fetch(TICKERS),
                                    stocks.CACHE_TTL)
     else:
         data, problem = store.load(source, _SHARED[source])

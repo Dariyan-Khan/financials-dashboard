@@ -1,0 +1,106 @@
+"""What is coming up: earnings, central banks, US data and options expiry.
+
+The market-wide dates are typed in from the publishers' own calendars, because
+none of them offers a feed for this. Add the next year's dates each December.
+"""
+
+from datetime import date, datetime, time, timedelta
+from zoneinfo import ZoneInfo
+
+from . import config, demo, service, store
+from .catalog import BY_ID
+from .sources import earnings
+
+DAYS = 90
+_NEW_YORK, _LONDON = ZoneInfo("America/New_York"), ZoneInfo("Europe/London")
+_FRANKFURT = ZoneInfo("Europe/Berlin")
+
+# (short name, title, why it matters, time of day, time zone, link, days as MM-DD)
+_2027 = [
+    ("Fed", "Federal Reserve decision", "Sets US interest rates.", time(14), _NEW_YORK,
+     "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+     "01-27 03-17 04-28 06-09 07-28 09-15 10-27 11-17"),
+    ("CPI", "US inflation (CPI)", "Shapes what the Fed does next.", time(8, 30), _NEW_YORK,
+     "https://www.bls.gov/schedule/news_release/cpi.htm",
+     "01-13 02-11 03-10 04-13 05-12 06-10 07-14 08-11 09-14 10-14 11-10 12-10"),
+    ("Jobs", "US jobs report", "The main monthly read on the US economy.", time(8, 30), _NEW_YORK,
+     "https://www.bls.gov/schedule/news_release/empsit.htm",
+     "01-08 02-05 03-05 04-02 05-07 06-04 07-02 08-06 09-03 10-08 11-05 12-03"),
+    ("BoE", "Bank of England decision", "Sets UK interest rates.", time(12), _LONDON,
+     "https://www.bankofengland.co.uk/monetary-policy/upcoming-mpc-dates",
+     "02-04 03-18 04-29 06-17 07-29 09-16 11-04 12-16"),
+    ("ECB", "European Central Bank decision", "Sets euro area interest rates.", time(14, 15),
+     _FRANKFURT, "https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html",
+     "02-04 03-18 04-29 06-10 07-22 09-09 10-28 12-16"),
+]
+LAST_ENTERED = date(2027, 12, 31)
+# Third Fridays when New York is closed, so options expire the day before.
+_CLOSED = {date(2027, 6, 18)}
+
+
+def _expiry(year: int, month: int) -> date:
+    first = date(year, month, 1)
+    third_friday = first + timedelta(days=(4 - first.weekday()) % 7 + 14)
+    return third_friday - timedelta(days=third_friday in _CLOSED)
+
+
+def market_events(start: date, end: date) -> list[dict]:
+    out = []
+    for short, title, why, clock, zone, url, days in _2027:
+        for text in days.split():
+            day = date.fromisoformat(f"2027-{text}")
+            out.append({"date": day.isoformat(), "kind": "market", "short": short, "title": title,
+                        "detail": why, "url": url, "id": None,
+                        "at": datetime.combine(day, clock, zone).isoformat()})
+    for n in range((end.year - start.year) * 12 + end.month - start.month + 1):
+        year, month = divmod(start.year * 12 + start.month - 1 + n, 12)
+        quarterly = (month + 1) % 3 == 0
+        out.append({"date": _expiry(year, month + 1).isoformat(), "kind": "market",
+                    "short": "Expiry", "url": None, "id": None, "at": None,
+                    "title": "Quarterly options and futures expiry" if quarterly
+                    else "Monthly options expiry",
+                    "detail": "Trading is often heavier" + (
+                        ", more so than in other months." if quarterly else ".")})
+    return [e for e in out if start.isoformat() <= e["date"] <= end.isoformat()]
+
+
+def _reports() -> tuple[list[dict], str | None]:
+    if config.DEMO:
+        return demo.earnings_dates(service.TICKERS), None
+    if not config.ALPHA_VANTAGE_API_KEY or not service.has_stocks():
+        return [], None
+    data, problem = store.load(f"earnings_{service.STOCKS_ID}",
+                               lambda: earnings.fetch(service.TICKERS), earnings.CACHE_TTL)
+    return data or [], problem
+
+
+def _earnings_event(row: dict) -> dict:
+    stock = BY_ID[row["ticker"].lower()]
+    when = {"before": "Before New York opens", "after": "After New York closes"}.get(
+        row["when"], "Time of day not known")
+    sign = {"USD": "$", "EUR": "€"}.get(row["currency"], f"{row['currency']} ")
+    guess = row["estimate"]
+    expect = "" if guess is None else (
+        f" Analysts expect {'a loss of ' if guess < 0 else ''}{sign}{abs(guess):.2f} a share.")
+    return {"date": row["date"], "kind": "earnings", "short": stock.key,
+            "title": f"{stock.name} results", "detail": f"{when}.{expect}", "url": None,
+            "id": stock.id, "at": None}
+
+
+def upcoming() -> dict:
+    start = date.today()
+    end = start + timedelta(days=DAYS)
+    rows, problem = _reports()
+    events = market_events(start, end) + [
+        _earnings_event(r) for r in rows if start.isoformat() <= r["date"] <= end.isoformat()]
+    return {"start": start.isoformat(), "end": end.isoformat(),
+            "events": sorted(events, key=lambda e: (e["date"], e["kind"] != "market", e["short"])),
+            "has_earnings": config.DEMO or bool(config.ALPHA_VANTAGE_API_KEY),
+            "missing_after": LAST_ENTERED.isoformat() if end > LAST_ENTERED else None,
+            "problem": problem}
+
+
+def next_results(id_: str) -> dict | None:
+    today = date.today().isoformat()
+    dates = [r for r in _reports()[0] if r["ticker"] == BY_ID[id_].key and r["date"] >= today]
+    return _earnings_event(min(dates, key=lambda r: r["date"])) if dates else None

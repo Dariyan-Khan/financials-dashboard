@@ -2,7 +2,7 @@ from typing import Annotated
 
 from fastapi import FastAPI, HTTPException, Query
 
-from . import company, config, service
+from . import catalysts, company, config, service
 from .catalog import BY_ID
 
 app = FastAPI(title="Markets dashboard API")
@@ -42,3 +42,8 @@ def company_options(id_: str) -> dict:
     if id_ not in BY_ID or not BY_ID[id_].sector or not service.has_stocks():
         raise HTTPException(404, "No such company")
     return company.option_volume(id_)
+
+
+@app.get("/api/calendar")
+def calendar() -> dict:
+    return catalysts.upcoming()

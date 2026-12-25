@@ -26,7 +26,7 @@ Make a free account at [tiingo.com](https://www.tiingo.com), then run:
 ./start.command --key
 ```
 
-It asks for your key, and for an email address, which the SEC requires from automated tools before it sends filings. Both are saved in `backend/.env`, which git ignores. Skip the email and the company pages leave out filings and earnings. Restart the dashboard to see the stocks.
+It asks for your key, for an email address, which the SEC requires from automated tools before it sends filings, and for a free [Alpha Vantage](https://www.alphavantage.co/support/#api-key) key, which adds upcoming earnings dates. All are saved in `backend/.env`, which git ignores. Skip the email and the company pages leave out filings and earnings. Restart the dashboard to see the stocks.
 
 ### Follow new versions
 
@@ -74,6 +74,7 @@ To run on invented numbers with no network, start the backend with `DEMO=1`. To 
 |---|---|
 | FRED | Equity indices and sectors, volatility indices, Treasuries, inflation expectations, credit spreads, broad dollar, oil, gas, Bitcoin, Ether |
 | Tiingo (free key) | Bellwether stocks |
+| Alpha Vantage (free key) | Upcoming earnings dates |
 | OCC | Call and put volume, through its [address for scripts](https://www.theocc.com/market-data/market-data-reports/other-market-data-info/batch-processing/volume-query-batch-processing). Finished months are kept in `backend/.cache`, so do not delete it if you want more than two years |
 | SEC EDGAR (contact email) | Company filings and reported figures |
 | Bank of England | 10-year gilt, SONIA |
@@ -94,6 +95,10 @@ Tap a stock to open its page:
 - **Calls and puts** traded each day, and puts for each call, over the past year. These are volumes, not option prices.
 - **Important news**, only when there is some. A filing counts if the SEC treats the event as major, or if the shares also moved at least twice a typical day. An FT headline counts only if it names the company and the shares moved that much.
 - **Earnings**: reported figures against a year earlier, the share price reaction, and links to the report and announcement. Foreign companies file yearly rather than quarterly.
+
+### Calendar
+
+Upcoming results come from Alpha Vantage. They are expected dates, and companies can move them. Dates for the Fed, US inflation and jobs, the Bank of England and the ECB are typed into `backend/app/catalysts.py` from their official calendars, up to the end of 2027. Add the next year's each December.
 
 ### Heat map
 

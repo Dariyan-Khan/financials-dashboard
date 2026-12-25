@@ -102,11 +102,33 @@ export type Company = {
   } | null;
   news: { title: string; url: string | null; source: string; date: string; why: string }[];
   earnings: Report[];
+  next_results: Catalyst | null;
   problems: string[];
 };
 export type OptionVolume = {
   days: [date: string, calls: number, puts: number][];
   ratio: Point[];
   compared: Compared[];
+  problem: string | null;
+};
+
+export type Catalyst = {
+  date: string;
+  kind: "market" | "earnings";
+  short: string;
+  title: string;
+  detail: string;
+  url: string | null;
+  /** The stock's id, for earnings. */
+  id: string | null;
+  /** The exact time, when there is one. */
+  at: string | null;
+};
+export type Calendar = {
+  start: string;
+  end: string;
+  events: Catalyst[];
+  has_earnings: boolean;
+  missing_after: string | null;
   problem: string | null;
 };

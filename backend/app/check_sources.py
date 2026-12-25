@@ -5,7 +5,7 @@ from datetime import date, timedelta
 
 from . import company, config, service
 from .catalog import BY_ID
-from .sources import ft, options, prices, sec, stocks
+from .sources import earnings, ft, options, prices, sec, stocks
 from .sources.http import SourceError
 
 
@@ -24,6 +24,11 @@ def main() -> int:
         jobs["Tiingo"] = lambda: stocks.fetch(service.TICKERS)
     else:
         print("skip  Tiingo                   TIINGO_API_KEY is not set")
+    if config.ALPHA_VANTAGE_API_KEY:
+        jobs["Alpha Vantage"] = lambda: {"earnings": [
+            (r["date"], 0) for r in earnings.fetch(service.TICKERS)]}
+    else:
+        print("skip  Alpha Vantage            ALPHA_VANTAGE_API_KEY is not set")
     failed = 0
     for name, fetch in jobs.items():
         try:
