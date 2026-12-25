@@ -34,7 +34,9 @@ def main() -> int:
         failed += 1
         print(f"FAIL  {'FT headlines':24} {error}")
     try:
-        ciks = sec.fetch_tickers()
+        ciks = sec.fetch_tickers() if config.SEC_CONTACT else {}
+        if not ciks:
+            print("skip  SEC                      SEC_CONTACT is not set")
     except Exception as error:
         failed, ciks = failed + 1, {}
         print(f"FAIL  {'SEC company list':24} {error}")

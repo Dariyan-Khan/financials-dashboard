@@ -175,6 +175,8 @@ def _announcement(filing: dict | None, moves: dict) -> dict:
 def _filings(indicator: Indicator) -> tuple[dict, str | None]:
     if config.DEMO:
         return demo.filings(), None
+    if not config.SEC_CONTACT:
+        return {"events": [], "reports": []}, None
     ciks, problem = store.load("sec_tickers", sec.fetch_tickers, 30 * 86400)
     empty = {"events": [], "reports": []}
     if not ciks:
@@ -200,6 +202,7 @@ def page(id_: str) -> dict:
         "generated_at": datetime.now(UTC).isoformat(),
         "sector_name": BY_ID[indicator.sector].name,
         "events": events,
+        "has_filings": config.DEMO or bool(config.SEC_CONTACT),
         "filings_since": min(filed) if filed else None,
         "volatility": analytics.decompose(points, series["spx"], series[indicator.sector]),
         "news": _news(indicator, events, service.news()["items"], moves),

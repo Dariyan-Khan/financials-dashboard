@@ -1,4 +1,5 @@
-"""Company filings and reported figures from the SEC's EDGAR, which needs no key.
+"""Company filings and reported figures from the SEC's EDGAR. No key, but it asks
+automated readers for a contact email.
 
 Everything is kept small: only the filings and figures the company page shows
 are saved, not the SEC's full files, which run to several megabytes.
@@ -25,8 +26,8 @@ _FIGURES = {
 
 
 def _json(url: str, label: str) -> dict:
-    # The SEC asks automated readers to say who they are.
-    raw = get(url, label=label, headers={"User-Agent": config.SEC_USER_AGENT}, final=(403, 404))
+    raw = get(url, label=label, final=(403, 404),
+              headers={"User-Agent": f"financials-dashboard {config.SEC_CONTACT}"})
     try:
         return json.loads(raw)
     except ValueError as error:

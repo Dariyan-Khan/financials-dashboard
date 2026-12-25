@@ -26,7 +26,7 @@ Make a free account at [tiingo.com](https://www.tiingo.com), then run:
 ./start.command --key
 ```
 
-It asks for your key and saves it in `backend/.env`, which git ignores. Restart the dashboard to see the stocks.
+It asks for your key, and for an email address, which the SEC requires from automated tools before it sends filings. Both are saved in `backend/.env`, which git ignores. Skip the email and the company pages leave out filings and earnings. Restart the dashboard to see the stocks.
 
 ### Follow new versions
 
@@ -69,6 +69,7 @@ To run on invented numbers with no network, start the backend with `DEMO=1`. To 
 |---|---|
 | FRED | Equity indices and sectors, volatility indices, Treasuries, inflation expectations, credit spreads, broad dollar, oil, gas, Bitcoin, Ether |
 | Tiingo (free key) | Bellwether stocks |
+| SEC EDGAR (contact email) | Company filings and reported figures |
 | Bank of England | 10-year gilt, SONIA |
 | ECB | EUR/USD, GBP/USD, USD/JPY |
 | Bundesbank | 10-year Bund |
@@ -77,6 +78,15 @@ To run on invented numbers with no network, start the backend with `DEMO=1`. To 
 These are end-of-day numbers, not live prices. FRED is usually a day behind, and energy prices and the broad dollar can be up to a week. Each row shows its own date, and is marked "Late" when an expected update is missing.
 
 There is no free official source here for the gold price, copper, the MOVE index, CDX, iTraxx or swaps, so they are not included.
+
+### Company pages
+
+Tap a stock to open its page:
+
+- **Share price**, with results, major filings, share splits and very large moves marked on it.
+- **Where its volatility comes from**: the market, its sector beyond the market, and the company itself. This is a two-factor regression over the past year, not MSCI's Barra model, which is licensed. A giant is part of its own sector index, which makes its company share look smaller than it is.
+- **Important news**, only when there is some. A filing counts if the SEC treats the event as major, or if the shares also moved at least twice a typical day. An FT headline counts only if it names the company and the shares moved that much.
+- **Earnings**: reported figures against a year earlier, the share price reaction, and links to the report and announcement. Foreign companies file yearly rather than quarterly.
 
 ### Sectors
 

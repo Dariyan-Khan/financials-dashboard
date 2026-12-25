@@ -24,8 +24,7 @@ CACHE_TTL = int(os.getenv("CACHE_TTL", "3600"))
 CACHE_DIR = Path(os.getenv("CACHE_DIR", str(ROOT / ".cache")))
 FT_MYFT_RSS_URL = os.getenv("FT_MYFT_RSS_URL", "")
 TIINGO_API_KEY = os.getenv("TIINGO_API_KEY", "")
-# The SEC asks for a contact. Add your email in .env if it refuses requests.
-SEC_USER_AGENT = "financials-dashboard " + (
-    os.getenv("SEC_CONTACT") or "https://github.com/Dariyan-Khan/financials-dashboard")
+# The SEC serves automated readers only if they give a contact email address.
+SEC_CONTACT = os.getenv("SEC_CONTACT", "")
 HISTORY_DAYS = 3 * 365
 USER_AGENT = "financials-dashboard/0.1 (personal markets dashboard)"

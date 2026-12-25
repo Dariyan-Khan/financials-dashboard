@@ -142,3 +142,10 @@ def test_filings_keep_only_useful_forms():
     assert report["url"] == "https://www.sec.gov/Archives/edgar/data/7/125/z.htm"
     assert event["items"] == ["2.02", "9.01"]
     assert event["url"].endswith("/7/124/1-2-4-index.htm")
+
+
+def test_without_an_email_the_sec_is_not_asked(monkeypatch):
+    monkeypatch.setattr(config, "DEMO", False)
+    monkeypatch.setattr(config, "SEC_CONTACT", "")
+    monkeypatch.setattr(company.sec, "fetch_tickers", lambda: pytest.fail("asked the SEC"))
+    assert company._filings(BY_ID["nvda"]) == ({"events": [], "reports": []}, None)
