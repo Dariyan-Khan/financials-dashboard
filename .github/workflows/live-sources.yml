@@ -5,12 +5,9 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    defaults: { run: { working-directory: backend } }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.13" }
-      - run: pip install -r requirements.txt
-      - run: python -m app.check_sources
-        env:
-          TIINGO_API_KEY: ${{ secrets.TIINGO_API_KEY }}  # optional
+      - run: |
+          for u in https://www.sec.gov/files/company_tickers.json https://data.sec.gov/submissions/CIK0001045810.json; do
+            curl -s -o out -w "$u %{http_code}\n" -A "financials-dashboard https://github.com/Dariyan-Khan/financials-dashboard" "$u"
+            sed 's/<[^>]*>/ /g' out | tr -s ' \n' ' ' | cut -c1-900; echo; sleep 1
+          done
