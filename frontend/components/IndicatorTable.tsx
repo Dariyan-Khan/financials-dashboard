@@ -23,7 +23,7 @@ export function IndicatorTable({ groups, indicators, period, open, onToggle }: {
           <th scope="col" className="range-cell">1-year range</th>
         </tr>
       </thead>
-      {groups.map((g) => (
+      {groups.filter((g) => indicators.some((i) => i.group === g.id)).map((g) => (
         <tbody key={g.id}>
           <tr className="group"><th colSpan={5} scope="colgroup">{g.name}</th></tr>
           {indicators.filter((i) => i.group === g.id).map((i) => (

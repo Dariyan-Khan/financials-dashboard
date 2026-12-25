@@ -53,8 +53,10 @@ def _recently_failed(key: str) -> bool:
     return key in _failed and time.time() - _failed[key][0] < FAILURE_PAUSE
 
 
-def load(key: str, fetch: Callable[[], Any]) -> tuple[Any | None, str | None]:
+def load(key: str, fetch: Callable[[], Any],
+         ttl: int | None = None) -> tuple[Any | None, str | None]:
     """Return (data, problem). Either, both or neither can be None."""
+    ttl = config.CACHE_TTL if ttl is None else ttl
     lock = _lock(key)
     saved = _read(key)
     if saved is None:
@@ -63,7 +65,7 @@ def load(key: str, fetch: Callable[[], Any]) -> tuple[Any | None, str | None]:
             if saved is None and not _recently_failed(key):
                 _refresh(key, fetch)
                 saved = _read(key)
-    elif (time.time() - saved[0] > config.CACHE_TTL and not _recently_failed(key)
+    elif (time.time() - saved[0] > ttl and not _recently_failed(key)
           and lock.acquire(blocking=False)):
         def work() -> None:
             try:

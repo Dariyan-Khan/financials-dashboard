@@ -2,7 +2,19 @@
 # Starts the dashboard and opens it. Run ./start.command, or double-click it on a Mac.
 #   --phone   also let phones on the same Wi-Fi open it (home networks only)
 #   --live    like --phone, and installs new versions from GitHub as they arrive
+#   --key     save your free Tiingo key, which turns on the bellwether stocks
 cd "$(dirname "$0")" || exit 1
+
+if [ "$1" = "--key" ]; then
+  echo "Copy your key from https://www.tiingo.com/account/api/token"
+  read -rsp "Paste it here (nothing will show): " key; echo
+  [[ "$key" =~ ^[A-Za-z0-9]{20,}$ ]] || { echo "That does not look like a Tiingo key."; exit 1; }
+  umask 077
+  { grep -v '^TIINGO_API_KEY=' backend/.env 2>/dev/null; echo "TIINGO_API_KEY=$key"; } >backend/.env.new \
+    && mv backend/.env.new backend/.env || { echo "The key could not be saved."; exit 1; }
+  echo "Saved. If the dashboard is running, stop it and start it again."
+  exit 0
+fi
 
 API_PORT=8210
 WEB_PORT=3210

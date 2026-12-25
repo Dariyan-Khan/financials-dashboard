@@ -6,17 +6,27 @@ A daily markets dashboard: what moved, how unusual each move was, what the moves
 - **What the moves say** applies fixed rules for the market regime, credit against equities, the volatility curve and the yield curve. The rules are in `backend/app/analytics.py`.
 - **Headlines** come from FT RSS feeds, matched to each page by keyword.
 
-There are five pages. **Digest** sums up the day. **Equities** is the most detailed, with US sectors, breadth, regions, volatility and credit as a cross-check. **Commodities**, **Rates & inflation** (which also holds currencies) and **Crypto** cover the rest. Every row opens a chart of up to three years. The pages and rows are listed in `backend/app/catalog.py`.
+There are five pages. **Digest** sums up the day. **Equities** is the most detailed, with seven sectors and their bellwether stocks, breadth, regions, volatility and credit as a cross-check. **Commodities**, **Rates & inflation** (which also holds currencies) and **Crypto** cover the rest. Every row opens a chart of up to three years. The pages and rows are listed in `backend/app/catalog.py`.
 
 ## Run it
 
-You need Python 3.11 or later and Node 22 or later. No API keys are needed.
+You need Python 3.11 or later and Node 22 or later. No API keys are needed, except a free one for the bellwether stocks.
 
 ```bash
 ./start.command
 ```
 
 This installs what it needs, starts both servers and opens http://localhost:3210. Add `--phone` to open it from a phone on the same Wi-Fi. That lets anyone on the network open it, so use it at home only.
+
+### Turn on the bellwether stocks
+
+Make a free account at [tiingo.com](https://www.tiingo.com), then run:
+
+```bash
+./start.command --key
+```
+
+It asks for your key and saves it in `backend/.env`, which git ignores. Restart the dashboard to see the stocks.
 
 ### Follow new versions
 
@@ -58,6 +68,7 @@ To run on invented numbers with no network, start the backend with `DEMO=1`. To 
 | Source | Used for |
 |---|---|
 | FRED | Equity indices and sectors, volatility indices, Treasuries, inflation expectations, credit spreads, broad dollar, oil, gas, Bitcoin, Ether |
+| Tiingo (free key) | Bellwether stocks |
 | Bank of England | 10-year gilt, SONIA |
 | ECB | EUR/USD, GBP/USD, USD/JPY |
 | Bundesbank | 10-year Bund |
@@ -65,7 +76,11 @@ To run on invented numbers with no network, start the backend with `DEMO=1`. To 
 
 These are end-of-day numbers, not live prices. FRED is usually a day behind, and energy prices and the broad dollar can be up to a week. Each row shows its own date, and is marked "Late" when an expected update is missing.
 
-There is no free official source here for the gold price, copper, single stocks, the MOVE index, CDX, iTraxx or swaps, so they are not included.
+There is no free official source here for the gold price, copper, the MOVE index, CDX, iTraxx or swaps, so they are not included.
+
+### Sectors
+
+The seven sectors are our own: AI, TMT, Industrials, Healthcare, Consumer, Energy and Financials. Each follows a Nasdaq index of the whole sector rather than an average of its bellwethers, so one stock cannot move it alone. TMT is 95% technology and 5% telecoms, and Consumer is 75% discretionary and 25% staples. Those weights are rough shares by size, set by hand in `backend/app/service.py`. The stocks are listed in `backend/app/catalog.py`.
 
 ### FT headlines
 
@@ -73,7 +88,7 @@ The dashboard shows only what the RSS feeds carry, and links to ft.com, where yo
 
 ### Before you host it publicly
 
-Some of this data belongs to S&P, Nasdaq, Nikkei, Cboe and ICE, and FT feeds are offered for personal use. Showing them to other people may need permission. This repo contains code only: downloaded data stays in `backend/.cache`, which git ignores.
+Some of this data belongs to S&P, Nasdaq, Nikkei, Cboe and ICE, and FT feeds are offered for personal use. Tiingo's free plan does not let you show its prices to anyone else. Showing them to other people may need permission. This repo contains code only: downloaded data stays in `backend/.cache`, which git ignores.
 
 ## Tests
 

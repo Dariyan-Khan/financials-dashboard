@@ -88,3 +88,20 @@ def test_ids_are_unique_and_every_derived_row_has_a_formula():
 
 def test_live_check_covers_series_without_a_row():
     assert {"NASDAQNETR", "SP500", "NASDAQNQUSB10"} <= set(service.fred_codes())
+
+
+def test_stocks_are_left_out_without_a_key(monkeypatch):
+    monkeypatch.setattr(config, "DEMO", False)
+    monkeypatch.setattr(config, "TIINGO_API_KEY", "")
+    monkeypatch.setattr(service, "_download", lambda *_: ([], None))
+    body = client.get("/api/dashboard").json()
+    assert body["has_stocks"] is False
+    assert not any(i["sector"] for i in body["indicators"])
+    assert body["problems"] == []
+
+
+def test_every_sector_has_bellwethers():
+    sectors = {i.id for i in CATALOG if i.group == "sectors"}
+    assert len(sectors) == 7
+    assert {i.sector for i in CATALOG if i.source == "tiingo"} == sectors
+    assert len(service.TICKERS) <= 45  # Tiingo's free plan allows 50 requests an hour
