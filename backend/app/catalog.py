@@ -13,7 +13,8 @@ PAGES = [
     {"id": "digest", "name": "Digest", "groups": []},
     {"id": "equities", "name": "Equities", "groups": [
         {"id": "indices", "name": "US indices"},
-        {"id": "sectors", "name": "US sectors"},
+        {"id": "sectors", "name": "Your sectors"},
+        {"id": "bellwethers", "name": "Bellwether stocks"},
         {"id": "themes", "name": "Industries to watch"},
         {"id": "breadth", "name": "Breadth"},
         {"id": "regions", "name": "Rest of the world"},
@@ -43,7 +44,7 @@ class Indicator:
     name: str
     group: str
     change: Change
-    source: str  # fred | boe | ecb_fx | bundesbank | derived
+    source: str  # fred | boe | ecb_fx | bundesbank | tiingo | derived
     key: str  # the publisher's series code, or the formula for derived series
     why: str
     unit: str = ""  # shown after the value
@@ -52,6 +53,13 @@ class Indicator:
     # weekends and for how slowly each publisher normally releases.
     max_age: int = 5
     rank: bool = True  # include in "What moved most"
+    sector: str = ""  # for a bellwether stock, the id of the sector it speaks for
+
+
+def _stock(ticker: str, name: str, sector: str, why: str) -> Indicator:
+    # Left out of "What moved most", where 29 stocks would crowd out the markets.
+    return Indicator(ticker.lower(), name, "bellwethers", "pct", "tiingo", ticker, why,
+                     rank=False, sector=sector)
 
 
 CATALOG: list[Indicator] = [
@@ -67,30 +75,59 @@ CATALOG: list[Indicator] = [
     Indicator("small", "US small caps", "indices", "pct", "fred", "NASDAQNQUSS",
               "Smaller US companies, from Nasdaq's small-cap index. A stand-in for the Russell "
               "2000. They depend more on the US economy and on borrowing costs."),
-    # Sectors: Nasdaq's US Benchmark indices, which follow the ICB sectors
-    Indicator("tech", "Technology", "sectors", "pct", "fred", "NASDAQNQUSB10",
-              "Cyclical. The largest sector, so it often decides the index."),
-    Indicator("telecom", "Telecoms", "sectors", "pct", "fred", "NASDAQNQUSB15",
-              "Phone and network companies. Not the same as Communication Services, "
-              "which also holds Alphabet and Meta."),
-    Indicator("health", "Health care", "sectors", "pct", "fred", "NASDAQNQUSB20",
-              "Defensive. Moves on drug pricing and trial results as well as the market."),
-    Indicator("financials", "Financials", "sectors", "pct", "fred", "NASDAQNQUSB30",
-              "Cyclical. Banks tend to like a steeper yield curve."),
-    Indicator("realestate", "Real estate", "sectors", "pct", "fred", "NASDAQNQUSB35",
-              "Rate-sensitive: higher long yields usually hurt."),
-    Indicator("discretionary", "Consumer discretionary", "sectors", "pct", "fred",
-              "NASDAQNQUSB40", "Cyclical. Things people buy when they feel well off."),
-    Indicator("staples", "Consumer staples", "sectors", "pct", "fred", "NASDAQNQUSB45",
-              "Defensive. Things people buy whatever happens."),
+    # Sectors: our own seven, not GICS or ICB. Each follows a Nasdaq index, or a
+    # blend of two. service.py has the blends.
+    Indicator("ai", "AI", "sectors", "pct", "fred", "NASDAQNQINTEL",
+              "Nasdaq's CTA Artificial Intelligence index. Many of its companies are in TMT too, "
+              "so the two often move together."),
+    Indicator("tmt", "TMT", "sectors", "pct", "derived", "95% technology, 5% telecoms",
+              "Technology, media and telecoms. Nasdaq's US technology index, which includes "
+              "Alphabet and Meta, with a little telecoms. Starts at 100."),
     Indicator("industrials", "Industrials", "sectors", "pct", "fred", "NASDAQNQUSB50",
-              "Cyclical. Follows business investment and global trade."),
-    Indicator("materials", "Basic materials", "sectors", "pct", "fred", "NASDAQNQUSB55",
-              "Cyclical. Follows metals prices and demand from China."),
-    Indicator("energyeq", "Energy shares", "sectors", "pct", "fred", "NASDAQNQUSB60",
-              "Follows oil and gas prices more than the wider market."),
-    Indicator("utilities", "Utilities", "sectors", "pct", "fred", "NASDAQNQUSB65",
-              "Defensive and rate-sensitive, with some demand from data centres."),
+              "Follows business investment and global trade."),
+    Indicator("healthcare", "Healthcare", "sectors", "pct", "fred", "NASDAQNQUSB20",
+              "Defensive. Moves on drug pricing and trial results as well as the market."),
+    Indicator("consumer", "Consumer", "sectors", "pct", "derived",
+              "75% discretionary, 25% staples",
+              "What households buy: mostly things they want, such as cars and holidays, with some "
+              "they need, such as food. Starts at 100."),
+    Indicator("energy_eq", "Energy", "sectors", "pct", "fred", "NASDAQNQUSB60",
+              "Shares, not oil itself. Follows oil and gas prices more than the wider market."),
+    Indicator("financials", "Financials", "sectors", "pct", "fred", "NASDAQNQUSB30",
+              "Banks, insurers and payment companies. Banks tend to like a steeper yield curve."),
+    # Bellwethers: change a sector's names here. Tiingo covers US listings only.
+    _stock("NVDA", "Nvidia", "ai", "AI chips. The clearest read on spending on AI."),
+    _stock("TSM", "TSMC", "ai", "Makes most advanced chips. Its monthly sales are an early read "
+           "on AI demand."),
+    _stock("ASML", "ASML", "ai", "Makes the machines that make chips, so its orders look ahead."),
+    _stock("MSFT", "Microsoft", "ai", "Its data centre budget sets the pace for AI suppliers."),
+    _stock("GOOGL", "Alphabet", "tmt", "Search and YouTube adverts, and cloud."),
+    _stock("META", "Meta", "tmt", "Digital advertising, and heavy AI spending."),
+    _stock("AAPL", "Apple", "tmt", "Demand for phones and other devices."),
+    _stock("NFLX", "Netflix", "tmt", "Streaming, for the media part of TMT."),
+    _stock("TMUS", "T-Mobile US", "tmt", "Mobile phone competition, for the telecoms part of TMT."),
+    _stock("CAT", "Caterpillar", "industrials", "Construction and mining around the world."),
+    _stock("GE", "GE Aerospace", "industrials", "Aircraft engines and their servicing."),
+    _stock("DE", "Deere", "industrials", "Farm machinery, so farmers' incomes and crop prices."),
+    _stock("FDX", "FedEx", "industrials", "Parcels and freight, an early read on activity."),
+    _stock("LLY", "Eli Lilly", "healthcare", "Obesity and diabetes drugs."),
+    _stock("UNH", "UnitedHealth", "healthcare", "Health insurance and the cost of care."),
+    _stock("JNJ", "Johnson & Johnson", "healthcare", "Drugs and medical devices. Reports early."),
+    _stock("AZN", "AstraZeneca", "healthcare", "A UK drug maker. This is its New York price, in "
+           "dollars."),
+    _stock("WMT", "Walmart", "consumer", "Everyday spending, and whether shoppers trade down."),
+    _stock("AMZN", "Amazon", "consumer", "Online shopping, though much of its profit is cloud."),
+    _stock("HD", "Home Depot", "consumer", "Housing and big home projects."),
+    _stock("PG", "Procter & Gamble", "consumer", "Household brands: can they still raise prices?"),
+    _stock("XOM", "ExxonMobil", "energy_eq", "The largest US oil company."),
+    _stock("CVX", "Chevron", "energy_eq", "Oil and gas, much of it from US shale."),
+    _stock("SHEL", "Shell", "energy_eq", "A UK oil and gas company. This is its New York price, in "
+           "dollars."),
+    _stock("SLB", "SLB", "energy_eq", "Oilfield services, so what producers spend on drilling."),
+    _stock("JPM", "JPMorgan", "financials", "The largest US bank. Opens each earnings season."),
+    _stock("GS", "Goldman Sachs", "financials", "Dealmaking and trading."),
+    _stock("BLK", "BlackRock", "financials", "Where investors are putting their money."),
+    _stock("V", "Visa", "financials", "Card spending around the world."),
     # Industries
     Indicator("semis", "Semiconductors", "themes", "pct", "fred", "NASDAQSOX",
               "The PHLX index. Often leads technology in both directions."),

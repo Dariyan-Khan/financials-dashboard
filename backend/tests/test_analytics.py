@@ -110,9 +110,15 @@ def test_breadth(spx, rel, name, level):
     assert (result["title"], result["level"]) == (name, level)
 
 
+def test_blend_weights_returns_not_levels():
+    result = a.blend(days([100.0, 110.0, 110.0]), days([1.0, 1.0, 2.0]), weights=(0.75, 0.25))
+    assert [v for _, v in result] == pytest.approx([100, 107.5, 107.5 * 1.25])
+    assert a.blend([], days([1.0]), weights=(0.5, 0.5)) == []
+
+
 def test_sector_rotation_names_best_and_worst():
     sectors = {"Tech": days([100.0] * 5 + [97.0]), "Staples": days([100.0] * 5 + [101.0])}
-    result = a.sector_signal(sectors, ["Tech"], ["Staples"])
+    result = a.sector_signal(sectors, [sectors["Tech"]], [sectors["Staples"]])
     assert result["title"] == "Defensives are leading"
     assert "Best: Staples +1.0%. Worst: Tech \u22123.0%." in result["detail"]
 

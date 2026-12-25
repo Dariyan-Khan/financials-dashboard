@@ -14,6 +14,17 @@ def combine(left: Points, right: Points, formula) -> Points:
     return [(d, formula(v, other[d])) for d, v in left if d in other]
 
 
+def blend(*series: Points, weights: tuple[float, ...]) -> Points:
+    """One index from several, starting at 100 and rebalanced daily to the weights."""
+    values = [dict(s) for s in series]
+    days = sorted(set.intersection(*(set(v) for v in values)))
+    level, out = 100.0, [(d, 100.0) for d in days[:1]]
+    for before, day in zip(days, days[1:], strict=False):
+        level *= sum(w * v[day] / v[before] for w, v in zip(weights, values, strict=True))
+        out.append((day, level))
+    return out
+
+
 def move(now: float, before: float, change: str) -> float | None:
     if change == "pct":
         return (now / before - 1) * 100 if before else None
@@ -204,15 +215,16 @@ def breadth_signal(spx: Points, small_rel: Points, equal_rel: Points) -> dict | 
     return _signal("breadth", "info", "No clear size leadership", facts, end)
 
 
-def sector_signal(sectors: dict[str, Points], cyclical: list[str],
-                  defensive: list[str]) -> dict | None:
-    week = _window(list(sectors.values()))
+def sector_signal(sectors: dict[str, Points], cyclical: list[Points],
+                  defensive: list[Points]) -> dict | None:
+    """Best and worst of our sectors, and whether cyclicals beat defensives."""
+    week = _window([*sectors.values(), *cyclical, *defensive])
     if not week:
         return None
     end, pairs = week
-    moved = {n: (b / a - 1) * 100 for n, (a, b) in zip(sectors, pairs, strict=True)}
-    gap = statistics.mean(moved[n] for n in cyclical) - statistics.mean(
-        moved[n] for n in defensive)
+    moves = [(b / a - 1) * 100 for a, b in pairs]
+    moved, rest = dict(zip(sectors, moves, strict=False)), moves[len(sectors):]
+    gap = statistics.mean(rest[:len(cyclical)]) - statistics.mean(rest[len(cyclical):])
     best, worst = max(moved, key=moved.get), min(moved, key=moved.get)
     facts = (f"Over five sessions: cyclicals minus defensives {gap:+.1f} points. "
              f"Best: {best} {moved[best]:+.1f}%. Worst: {worst} {moved[worst]:+.1f}%.")

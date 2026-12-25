@@ -125,7 +125,12 @@ export function DashboardView() {
             {digest && <Glance indicators={data.indicators} onSelect={show} />}
             {!digest && <PeriodPicker period={period} onChange={setPeriod} />}
             {page.id === "equities" && (
-              <SectorBars indicators={data.indicators} period={period} onSelect={show} />
+              <SectorBars
+                indicators={data.indicators}
+                hasStocks={data.has_stocks}
+                period={period}
+                onSelect={show}
+              />
             )}
             {digest && (
               <Movers indicators={shown} perPage={3} onSelect={show} />

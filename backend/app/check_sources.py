@@ -2,8 +2,8 @@
 
 import sys
 
-from . import service
-from .sources import ft, prices
+from . import config, service
+from .sources import ft, prices, stocks
 from .sources.http import SourceError
 
 
@@ -12,6 +12,10 @@ def main() -> int:
             for code in service.fred_codes()}
     jobs |= {"Bank of England": prices.fetch_boe, "ECB exchange rates": prices.fetch_ecb_fx,
              "Bundesbank": prices.fetch_bundesbank}
+    if config.TIINGO_API_KEY:
+        jobs["Tiingo"] = lambda: stocks.fetch(service.TICKERS)
+    else:
+        print("skip  Tiingo                   TIINGO_API_KEY is not set")
     failed = 0
     for name, fetch in jobs.items():
         try:

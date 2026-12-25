@@ -23,5 +23,6 @@ DEMO = os.getenv("DEMO", "0") == "1"
 CACHE_TTL = int(os.getenv("CACHE_TTL", "3600"))
 CACHE_DIR = Path(os.getenv("CACHE_DIR", str(ROOT / ".cache")))
 FT_MYFT_RSS_URL = os.getenv("FT_MYFT_RSS_URL", "")
+TIINGO_API_KEY = os.getenv("TIINGO_API_KEY", "")
 HISTORY_DAYS = 3 * 365
 USER_AGENT = "financials-dashboard/0.1 (personal markets dashboard)"

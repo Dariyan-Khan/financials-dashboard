@@ -12,3 +12,5 @@ jobs:
         with: { python-version: "3.13" }
       - run: pip install -r requirements.txt
       - run: python -m app.check_sources
+        env:
+          TIINGO_API_KEY: ${{ secrets.TIINGO_API_KEY }}  # optional

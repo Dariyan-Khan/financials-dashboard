@@ -5,6 +5,8 @@ export type Indicator = {
   name: string;
   group: string;
   page: string;
+  /** For a bellwether stock, the id of its sector. */
+  sector: string;
   unit: string;
   decimals: number;
   change: "pct" | "bp" | "pts";
@@ -35,6 +37,7 @@ export type Page = Group & { groups: Group[] };
 export type Dashboard = {
   generated_at: string;
   demo: boolean;
+  has_stocks: boolean;
   pages: Page[];
   indicators: Indicator[];
   signals: Signal[];

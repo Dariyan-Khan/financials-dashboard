@@ -2,10 +2,11 @@
 
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime, timedelta
+from zlib import crc32
 
 from . import analytics, config, demo, store
 from .catalog import BY_ID, CATALOG, PAGE_OF, PAGES, Indicator
-from .sources import ft, prices
+from .sources import ft, prices, stocks
 
 Points = analytics.Points
 
@@ -20,6 +21,10 @@ def _pair(formula):
     return lambda left, right: analytics.combine(left, right, formula)
 
 
+def _blend(*weights):
+    return lambda *series: analytics.blend(*series, weights=weights)
+
+
 # Calculated series: what goes in, and how it is combined. An input is another
 # indicator's id, or "fred:CODE" for a series that has no row of its own. Later
 # entries can use earlier ones.
@@ -30,12 +35,29 @@ _DERIVED = {
     "equal_rel": (("fred:NASDAQNETR", "fred:NASDAQXNDX"), _pair(lambda a, b: a / b * 100)),
     "rv21": (("spx",), analytics.realised_volatility),
     "vrp": (("vix", "rv21"), _pair(lambda a, b: a - b)),
+    # Rough shares of the US market by size, set by hand: no free source has the exact weights.
+    "tmt": (("fred:NASDAQNQUSB10", "fred:NASDAQNQUSB15"), _blend(0.95, 0.05)),
+    "consumer": (("fred:NASDAQNQUSB40", "fred:NASDAQNQUSB45"), _blend(0.75, 0.25)),
     "ethbtc": (("eth", "btc"), _pair(lambda a, b: a / b)),
 }
-_CYCLICAL = ["tech", "financials", "discretionary", "industrials", "materials"]
-_DEFENSIVE = ["health", "staples", "utilities"]
+# The rotation signal needs finer sectors than the seven on the page. In order:
+# technology, financials, discretionary, industrials, materials; then health,
+# staples, utilities.
+_CYCLICAL = [f"fred:NASDAQNQUSB{n}" for n in (10, 30, 40, 50, 55)]
+_DEFENSIVE = [f"fred:NASDAQNQUSB{n}" for n in (20, 45, 65)]
+TICKERS = [i.key for i in CATALOG if i.source == "tiingo"]
+# Part of the saved file's name, so a changed list downloads at once.
+_STOCKS_ID = f"{crc32(' '.join(TICKERS).encode()):08x}"
 SOURCE_NAMES = {"fred": "FRED", "boe": "Bank of England", "ecb_fx": "ECB",
-                "bundesbank": "Bundesbank", "derived": "Calculated"}
+                "bundesbank": "Bundesbank", "tiingo": "Tiingo", "derived": "Calculated"}
+
+
+def has_stocks() -> bool:
+    return config.DEMO or bool(config.TIINGO_API_KEY)
+
+
+def _shown() -> list[Indicator]:
+    return [i for i in CATALOG if i.source != "tiingo" or has_stocks()]
 
 
 def _download(source: str, key: str) -> tuple[Points, str | None]:
@@ -43,6 +65,9 @@ def _download(source: str, key: str) -> tuple[Points, str | None]:
         return demo.series(key), None
     if source == "fred":
         data, problem = store.load(f"fred_{key}", lambda: prices.fetch_fred(key))
+    elif source == "tiingo":
+        data, problem = store.load(f"stocks_{_STOCKS_ID}", lambda: stocks.fetch(TICKERS),
+                                   stocks.CACHE_TTL)
     else:
         data, problem = store.load(source, _SHARED[source])
     return [(d, v) for d, v in (data or {}).get(key, [])], problem
@@ -62,7 +87,7 @@ def _needed(ids: list[str]) -> dict[str, tuple[str, str]]:
 
 
 def fred_codes() -> list[str]:
-    needed = _needed([i.id for i in CATALOG]).values()
+    needed = _needed([i.id for i in CATALOG] + _CYCLICAL + _DEFENSIVE).values()
     return sorted({key for source, key in needed if source == "fred"})
 
 
@@ -81,7 +106,7 @@ def load(ids: list[str]) -> tuple[dict[str, Points], list[str]]:
 def _describe(indicator: Indicator, points: Points) -> dict:
     out = {
         "id": indicator.id, "name": indicator.name, "group": indicator.group,
-        "page": PAGE_OF[indicator.group],
+        "page": PAGE_OF[indicator.group], "sector": indicator.sector,
         "unit": indicator.unit, "decimals": indicator.decimals, "change": indicator.change,
         "why": indicator.why, "source": SOURCE_NAMES[indicator.source], "key": indicator.key,
         "value": None, "as_of": None, "late": False, "changes": {}, "z": None,
@@ -104,12 +129,13 @@ def _describe(indicator: Indicator, points: Points) -> dict:
 def _signals(s: dict[str, Points]) -> list[dict]:
     """Each rule runs only when every series it reads has data."""
     a = analytics
-    sectors = {BY_ID[i].name: s[i] for i in (i.id for i in CATALOG if i.group == "sectors")}
+    sectors = {i.name: s[i.id] for i in CATALOG if i.group == "sectors"}
+    parts = [i.id for i in CATALOG if i.group == "sectors"] + _CYCLICAL + _DEFENSIVE
     rules = [
         (("spx", "ust10", "hy"), a.regime),
         (("spx", "small_rel", "equal_rel"), a.breadth_signal),
-        (tuple(i.id for i in CATALOG if i.group == "sectors"), lambda *_: a.sector_signal(
-            sectors, [BY_ID[i].name for i in _CYCLICAL], [BY_ID[i].name for i in _DEFENSIVE])),
+        (parts, lambda *_: a.sector_signal(
+            sectors, [s[i] for i in _CYCLICAL], [s[i] for i in _DEFENSIVE])),
         (("spx", "hy"), a.credit_signal),
         (("vix_ratio",), a.volatility_signal),
         (("vix", "rv21"), a.premium_signal),
@@ -121,12 +147,14 @@ def _signals(s: dict[str, Points]) -> list[dict]:
 
 
 def dashboard() -> dict:
-    series, problems = load([i.id for i in CATALOG])
+    shown = _shown()
+    series, problems = load([i.id for i in shown] + _CYCLICAL + _DEFENSIVE)
     return {
         "generated_at": datetime.now(UTC).isoformat(),
         "demo": config.DEMO,
+        "has_stocks": has_stocks(),
         "pages": PAGES,
-        "indicators": [_describe(i, series[i.id]) for i in CATALOG],
+        "indicators": [_describe(i, series[i.id]) for i in shown],
         "signals": _signals(series),
         "problems": problems,
     }

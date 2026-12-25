@@ -6,7 +6,7 @@ const COUNT = 8;
 /** Ranks the latest daily moves by how unusual each is for that market. */
 export function Movers({ indicators, perPage = COUNT, onSelect }: {
   indicators: Indicator[];
-  /** The most rows any one page may take, so that eleven sectors cannot fill the list. */
+  /** The most rows any one page may take, so that the sectors cannot fill the list. */
   perPage?: number;
   onSelect: (id: string) => void;
 }) {

@@ -1,6 +1,7 @@
+import httpx
 import pytest
 
-from app.sources import ft, prices
+from app.sources import ft, http, prices, stocks
 from app.sources.http import SourceError
 
 
@@ -82,3 +83,37 @@ def test_topics_match_whole_words_only():
 def test_same_story_in_two_feeds_appears_once():
     a, b = ft.parse_feed(_feed(), "Markets"), ft.parse_feed(_feed(), "Companies")
     assert [i["section"] for i in ft.merge([a, b])] == ["Markets"]
+
+
+def test_stock_prices_use_the_adjusted_close():
+    raw = b"date,close,adjClose\n2026-12-22,200,100.5\n2026-12-23,101,\n"
+    assert stocks.parse(raw, "NVDA") == [("2026-12-22", 100.5)]
+
+
+def _tiingo(monkeypatch, status):
+    """Pretend to be Tiingo, with a given answer for the ticker BAD."""
+    asked = []
+
+    def answer(url, headers, **_):
+        asked.append((url, headers["Authorization"]))
+        if "/BAD/" in url:
+            return httpx.Response(status)
+        return httpx.Response(200, content=b"date,adjClose\n2026-12-22,1\n")
+    monkeypatch.setattr(http.httpx, "get", answer)
+    monkeypatch.setattr(stocks.config, "TIINGO_API_KEY", "secret")
+    return asked
+
+
+def test_a_missing_stock_does_not_hide_the_others(monkeypatch):
+    asked = _tiingo(monkeypatch, 404)
+    out = stocks.fetch(["BAD", "NVDA"])
+    assert out == {"BAD": [], "NVDA": [("2026-12-22", 1.0)]}
+    assert all(key == "Token secret" and "secret" not in url for url, key in asked)
+
+
+@pytest.mark.parametrize(("status", "says"), [(401, "refused the key"), (429, "hourly limit")])
+def test_a_bad_key_or_used_up_limit_stops_at_once(monkeypatch, status, says):
+    asked = _tiingo(monkeypatch, status)
+    with pytest.raises(SourceError, match=says):
+        stocks.fetch(["BAD", "NVDA"])
+    assert len(asked) == 1
