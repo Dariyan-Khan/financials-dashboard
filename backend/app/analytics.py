@@ -74,6 +74,22 @@ def unusualness(points: Points, change: str) -> float | None:
     return moves[-1] / spread if spread > 1e-9 else None
 
 
+RARE = 2.5  # percent of days at each end that count as unusual
+
+
+def standing(points: Points, days: int = 252) -> dict | None:
+    """Where the latest value sits among the year before it."""
+    past = [v for _, v in points[-days - 1:-1]]
+    if len(past) < 60:
+        return None
+    day, now = points[-1]
+    # Ties count half, so a value that never changes sits in the middle.
+    below = sum(v < now for v in past) + sum(v == now for v in past) / 2
+    percentile = below / len(past) * 100
+    return {"as_of": day, "value": now, "typical": statistics.median(past),
+            "percentile": percentile, "unusual": not RARE < percentile < 100 - RARE}
+
+
 def daily_moves(points: Points) -> dict[str, tuple[float, float | None]]:
     """Each day's percent change, and its size against the year before that day."""
     returns = [(b[0], (b[1] / a[1] - 1) * 100) for a, b in zip(points, points[1:], strict=False)]

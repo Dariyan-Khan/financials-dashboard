@@ -35,3 +35,10 @@ def company_page(id_: str) -> dict:
     if id_ not in BY_ID or not BY_ID[id_].sector or not service.has_stocks():
         raise HTTPException(404, "No such company")
     return company.page(id_)
+
+
+@app.get("/api/company/{id_}/options")
+def company_options(id_: str) -> dict:
+    if id_ not in BY_ID or not BY_ID[id_].sector or not service.has_stocks():
+        raise HTTPException(404, "No such company")
+    return company.option_volume(id_)

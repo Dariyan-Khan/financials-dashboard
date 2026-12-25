@@ -36,6 +36,7 @@ export function IndicatorTable({ groups, indicators, period, open, onToggle }: {
                   <span className="muted small">
                     {i.as_of ? formatDay(i.as_of) : "No data"}
                     {i.late && <em className="late">Late</em>}
+                    {i.outlier && <em className="watch" title={i.outlier.text}>Unusual</em>}
                   </span>
                 </th>
                 <td className="spark-cell"><Sparkline values={i.spark} /></td>

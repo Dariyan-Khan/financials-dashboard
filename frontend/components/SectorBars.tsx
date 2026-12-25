@@ -22,7 +22,7 @@ export function SectorBars({ indicators, hasStocks, period, onSelect }: {
       <h2 id="sectors-heading">Sectors, best to worst</h2>
       <p className="muted">
         Change over {PERIODS.find((p) => p.id === period)?.label.toLowerCase()}. Sectors below the
-        S&amp;P 500 are lagging it.{hasStocks && " The stocks under each are its bellwethers."}
+        S&amp;P 500 are lagging it.{hasStocks && " The stocks under each are its bellwethers. Tap one for its page."}
       </p>
       {ranked.length === 0 && <p className="empty">No sector data yet.</p>}
       <ol className="movers sectors">
@@ -69,9 +69,11 @@ function Stocks({ stocks, period, onSelect }: {
         const tone = !change ? undefined : change > 0 ? "swatch up" : "swatch down";
         return (
           <li key={s.id}>
-            <button type="button" title={s.name} onClick={() => onSelect(s.id)}>
+            <button type="button" title={s.outlier ? `${s.name}: ${s.outlier.text}` : s.name}
+              onClick={() => onSelect(s.id)}>
               {tone && <i className={tone} />}
               {s.key} <b>{formatChange(s, change)}</b>
+              {s.outlier && <i className="alert" role="img" aria-label="Unusual" />}
             </button>
           </li>
         );

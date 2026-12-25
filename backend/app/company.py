@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 
 from . import analytics, config, demo, service, store
 from .catalog import BY_ID, Indicator
-from .sources import sec
+from .sources import options, sec
 
 Points = analytics.Points
 NEW_YORK = ZoneInfo("America/New_York")
@@ -188,6 +188,25 @@ def _filings(indicator: Indicator) -> tuple[dict, str | None]:
     return data or empty, problem
 
 
+def _compare(name: str, points: Points, unit: str, decimals: int) -> dict | None:
+    found = analytics.standing(points)
+    return found and found | {"name": name, "unit": unit, "decimals": decimals}
+
+
+def option_volume(id_: str) -> dict:
+    """Calls and puts traded each day, and how the latest day compares."""
+    ticker = BY_ID[id_].key
+    days, problem = (demo.option_days(ticker), None) if config.DEMO else options.load(ticker)
+    ratio = [(d, p / c) for d, c, p in days if c]
+    rows = [_compare("Calls traded", [(d, c) for d, c, _ in days], "", 0),
+            _compare("Puts traded", [(d, p) for d, _, p in days], "", 0),
+            _compare("Puts for each call", ratio, "", 2)]
+    start = (date.today() - timedelta(days=365)).isoformat()
+    return {"days": [d for d in days if d[0] >= start],
+            "ratio": [r for r in ratio if r[0] >= start],
+            "compared": [r for r in rows if r], "problem": problem}
+
+
 def page(id_: str) -> dict:
     indicator = BY_ID[id_]
     series, problems = service.load([id_, "spx", indicator.sector])
@@ -197,11 +216,18 @@ def page(id_: str) -> dict:
         problems.append(problem)
     moves = analytics.daily_moves(points)
     events = _events(data["events"], service.splits(indicator.key), moves)
+    size = [(d, abs(change)) for d, (change, _) in moves.items()]
+    compared = [_compare("Size of the latest daily move", size, "%", 1),
+                _compare("Volatility over the past month",
+                         analytics.realised_volatility(points), "%", 0)]
+    if compared[0] and compared[0]["percentile"] < 50:
+        compared[0]["unusual"] = False  # a very quiet day is not worth a flag
     filed = [f["filed"] for f in data["events"] + data["reports"]]
     return {
         "generated_at": datetime.now(UTC).isoformat(),
         "sector_name": BY_ID[indicator.sector].name,
         "events": events,
+        "compared": [c for c in compared if c],
         "has_filings": config.DEMO or bool(config.SEC_CONTACT),
         "filings_since": min(filed) if filed else None,
         "volatility": analytics.decompose(points, series["spx"], series[indicator.sector]),

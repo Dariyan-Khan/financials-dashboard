@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from app import analytics, company, config, demo
 from app.catalog import BY_ID
 from app.main import app
-from app.sources import sec
+from app.sources import options, sec
 
 
 def weekdays(count, end=date(2026, 12, 24)):
@@ -149,3 +149,45 @@ def test_without_an_email_the_sec_is_not_asked(monkeypatch):
     monkeypatch.setattr(config, "SEC_CONTACT", "")
     monkeypatch.setattr(company.sec, "fetch_tickers", lambda: pytest.fail("asked the SEC"))
     assert company._filings(BY_ID["nvda"]) == ({"events": [], "reports": []}, None)
+
+
+def test_options_count_each_contract_once_and_skip_flex():
+    raw = b"""quantity,underlying,symbol,actype,porc,exchange,actdate
+100,NVDA,NVDA,C,C,CBOE,12/23/2026,
+100,NVDA,NVDA,M,C,CBOE,12/23/2026,
+30,NVDA,NVDA,C,P,ISE,12/23/2026,
+30,NVDA,NVDA,F,P,ISE,12/23/2026,
+9000,NVDA,2NVDA,C,P,ISE,12/23/2026,
+8,NVDA,NVDA,C,C,ISE,12/22/2026,
+"""
+    assert options.parse(raw, "NVDA") == [("2026-12-22", 4, 0), ("2026-12-23", 100, 30)]
+
+
+def test_finished_option_months_are_downloaded_once(monkeypatch, tmp_path):
+    monkeypatch.setattr(config, "CACHE_DIR", tmp_path)
+    asked = []
+
+    def month(ticker, first, current):
+        asked.append(current)
+        return [(first.isoformat(), 2, 1)]
+    monkeypatch.setattr(options, "fetch_month", month)
+    assert len(options.load("NVDA")[0]) == options.MONTHS
+    options.load("NVDA")
+    assert len(asked) == options.MONTHS and sum(asked) == 1
+
+
+def test_standing_flags_only_the_extremes():
+    days = weekdays(101)
+    def last(value):
+        return analytics.standing([(d, float(n)) for n, d in enumerate(days[:-1])]
+                                  + [(days[-1], value)])
+    assert last(99.5)["unusual"] and last(-1)["unusual"]
+    middle = last(50)
+    assert not middle["unusual"] and middle["typical"] == 49.5
+    assert analytics.standing([(d, 1.0) for d in days])["percentile"] == 50
+
+
+def test_unusual_puts_are_flagged(monkeypatch):
+    monkeypatch.setattr(config, "DEMO", True)
+    body = TestClient(app).get("/api/company/nvda/options").json()
+    assert {c["name"]: c["unusual"] for c in body["compared"]}["Puts for each call"]

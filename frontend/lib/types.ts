@@ -18,6 +18,8 @@ export type Indicator = {
   late: boolean;
   changes: Partial<Record<Period, number | null>>;
   z: number | null;
+  /** Why the latest number is unusual, if it is. */
+  outlier: { size: number; text: string } | null;
   range: { low: number; high: number; position: number } | null;
   spark: number[];
 };
@@ -55,3 +57,54 @@ export type NewsItem = {
 
 export type News = { items: NewsItem[]; problem: string | null };
 export type Point = [date: string, value: number];
+
+export type Compared = {
+  name: string;
+  as_of: string;
+  value: number;
+  typical: number;
+  percentile: number;
+  unusual: boolean;
+  unit: string;
+  decimals: number;
+};
+export type CompanyEvent = {
+  date: string;
+  kind: "earnings" | "filing" | "split" | "move";
+  title: string;
+  detail: string;
+  url: string | null;
+};
+export type Report = {
+  period: string | null;
+  span: "quarter" | "year" | null;
+  form: string | null;
+  filed: string;
+  url: string | null;
+  takeaways: string[];
+  announcement: string | null;
+  reaction: string | null;
+};
+export type Company = {
+  sector_name: string;
+  events: CompanyEvent[];
+  compared: Compared[];
+  has_filings: boolean;
+  filings_since: string | null;
+  volatility: {
+    as_of: string;
+    total: number;
+    beta: number;
+    shares: { market: number; sector: number; specific: number };
+    history: [date: string, total: number, specific: number][];
+  } | null;
+  news: { title: string; url: string | null; source: string; date: string; why: string }[];
+  earnings: Report[];
+  problems: string[];
+};
+export type OptionVolume = {
+  days: [date: string, calls: number, puts: number][];
+  ratio: Point[];
+  compared: Compared[];
+  problem: string | null;
+};

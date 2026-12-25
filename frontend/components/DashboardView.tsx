@@ -3,10 +3,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { formatAge } from "@/lib/format";
 import type { Dashboard, News, Period } from "@/lib/types";
+import { CompanyView } from "./CompanyView";
 import { Glance } from "./Glance";
 import { Headlines } from "./Headlines";
 import { IndicatorTable } from "./IndicatorTable";
 import { Movers } from "./Movers";
+import { Outliers } from "./Outliers";
 import { PeriodPicker } from "./PeriodPicker";
 import { SectorBars } from "./SectorBars";
 import { Signals } from "./Signals";
@@ -53,7 +55,8 @@ export function DashboardView() {
     return () => window.removeEventListener("hashchange", read);
   }, []);
 
-  const page = data?.pages.find((p) => p.id === pageId) ?? data?.pages[0];
+  const company = data?.indicators.find((i) => i.sector && `company-${i.id}` === pageId);
+  const page = data?.pages.find((p) => p.id === (company?.page ?? pageId)) ?? data?.pages[0];
   const digest = page?.id === "digest";
   const shown = data?.indicators.filter((i) => digest || i.page === page?.id) ?? [];
   // The Digest leads with the overall regime, breadth and anything worth watching.
@@ -63,8 +66,14 @@ export function DashboardView() {
 
   /** Open one market's chart, on whichever page it lives. */
   const show = (id: string) => {
-    const target = data?.indicators.find((i) => i.id === id)?.page;
+    const market = data?.indicators.find((i) => i.id === id);
+    const target = market?.page;
     if (!target) return;
+    if (market.sector) {
+      window.location.hash = `company-${id}`;
+      window.scrollTo(0, 0);
+      return;
+    }
     setOpen(id);
     if (target !== pageId) {
       setPageId(target);
@@ -121,8 +130,10 @@ export function DashboardView() {
             ))}
           </nav>
 
-          <div className={busy ? "content refreshing" : "content"} key={page.id}>
+          {company && <CompanyView key={company.id} indicator={company} />}
+          {!company && <div className={busy ? "content refreshing" : "content"} key={page.id}>
             {digest && <Glance indicators={data.indicators} onSelect={show} />}
+            {digest && <Outliers indicators={data.indicators} onSelect={show} />}
             {!digest && <PeriodPicker period={period} onChange={setPeriod} />}
             {page.id === "equities" && (
               <SectorBars
@@ -153,7 +164,10 @@ export function DashboardView() {
                   indicators={data.indicators}
                   period={period}
                   open={open}
-                  onToggle={(id) => setOpen((current) => (current === id ? null : id))}
+                  onToggle={(id) =>
+                    data.indicators.find((i) => i.id === id)?.sector
+                      ? show(id)
+                      : setOpen((current) => (current === id ? null : id))}
                 />
               </section>
             )}
@@ -170,7 +184,7 @@ export function DashboardView() {
                 <ul>{data.problems.map((p) => <li key={p}>{p}</li>)}</ul>
               </details>
             )}
-          </div>
+          </div>}
         </>
       )}
     </main>

@@ -107,13 +107,34 @@ def load(ids: list[str]) -> tuple[dict[str, Points], list[str]]:
     return series, problems
 
 
+def _outlier(indicator: Indicator, points: Points) -> dict | None:
+    """Why the latest number is unusual, or None if it is not.
+
+    Any market can make an unusual daily move. Yields, spreads, ratios and
+    volatility can also sit at an unusual level. Prices are not judged on level,
+    because a rising market is often at its high.
+    """
+    if indicator.group == "policy":  # set by central banks, in steps
+        return None
+    size = analytics.unusualness(points, indicator.change)
+    if size is not None and abs(size) >= 2:
+        return {"size": abs(size), "text": f"{abs(size):.1f} times a typical daily move"}
+    level = analytics.standing(points) if indicator.change != "pct" else None
+    if level and level["unusual"]:
+        high = level["percentile"] > 50
+        share = level["percentile"] if high else 100 - level["percentile"]
+        return {"size": share / 50, "text": f"{'Higher' if high else 'Lower'} than on "
+                f"{share:.0f}% of days in the past year"}
+    return None
+
+
 def _describe(indicator: Indicator, points: Points) -> dict:
     out = {
         "id": indicator.id, "name": indicator.name, "group": indicator.group,
         "page": PAGE_OF[indicator.group], "sector": indicator.sector,
         "unit": indicator.unit, "decimals": indicator.decimals, "change": indicator.change,
         "why": indicator.why, "source": SOURCE_NAMES[indicator.source], "key": indicator.key,
-        "value": None, "as_of": None, "late": False, "changes": {}, "z": None,
+        "value": None, "as_of": None, "late": False, "changes": {}, "z": None, "outlier": None,
         "range": None, "spark": [],
     }
     if not points:
@@ -125,6 +146,7 @@ def _describe(indicator: Indicator, points: Points) -> dict:
         changes=analytics.changes(points, indicator.change, indicator.unit),
         # A late number is not today's news, so it is not ranked.
         z=analytics.unusualness(points, indicator.change) if indicator.rank and not late else None,
+        outlier=None if late else _outlier(indicator, points),
         range=analytics.year_range(points), spark=[v for _, v in points[-60:]],
     )
     return out

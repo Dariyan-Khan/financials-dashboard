@@ -67,3 +67,12 @@ def filings() -> dict:
                              key=lambda f: f["accepted"], reverse=True),
             "reports": [filing("10-K" if n % 4 == 2 else "10-Q", 35 + 91 * n,
                                figures=figures(n, 4 if n % 4 == 2 else 1)) for n in range(8)]}
+
+
+def option_days(ticker: str) -> list[tuple[str, float, float]]:
+    """Invented option volume, with a rush into puts on the last day."""
+    rng = random.Random(f"{ticker} options")
+    days = [(d, round(900_000 * math.exp(rng.gauss(0, .3))), round(600_000 * math.exp(
+        rng.gauss(0, .3)))) for d, _ in series(ticker)[-280:]]
+    day, calls, _ = days[-1]
+    return [*days[:-1], (day, calls, calls * 2)]

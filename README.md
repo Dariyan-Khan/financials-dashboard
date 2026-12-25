@@ -63,12 +63,18 @@ Open http://localhost:3000. The first load downloads three years of history and 
 
 To run on invented numbers with no network, start the backend with `DEMO=1`. To check every live source, run `python -m app.check_sources` from `backend`.
 
+## What counts as unusual
+
+- **A daily move** at least twice a typical day for that market over the past year.
+- **A level** higher or lower than on 97.5% of days in the past year. This applies to yields, spreads, ratios, volatility and option volume. Prices are not judged on level, because a rising market is often at its high.
+
 ## Data
 
 | Source | Used for |
 |---|---|
 | FRED | Equity indices and sectors, volatility indices, Treasuries, inflation expectations, credit spreads, broad dollar, oil, gas, Bitcoin, Ether |
 | Tiingo (free key) | Bellwether stocks |
+| OCC | Call and put volume, through its [address for scripts](https://www.theocc.com/market-data/market-data-reports/other-market-data-info/batch-processing/volume-query-batch-processing). Finished months are kept in `backend/.cache`, so do not delete it if you want more than two years |
 | SEC EDGAR (contact email) | Company filings and reported figures |
 | Bank of England | 10-year gilt, SONIA |
 | ECB | EUR/USD, GBP/USD, USD/JPY |
@@ -85,6 +91,7 @@ Tap a stock to open its page:
 
 - **Share price**, with results, major filings, share splits and very large moves marked on it.
 - **Where its volatility comes from**: the market, its sector beyond the market, and the company itself. This is a two-factor regression over the past year, not MSCI's Barra model, which is licensed. A giant is part of its own sector index, which makes its company share look smaller than it is.
+- **Calls and puts** traded each day, and puts for each call, over the past year. These are volumes, not option prices.
 - **Important news**, only when there is some. A filing counts if the SEC treats the event as major, or if the shares also moved at least twice a typical day. An FT headline counts only if it names the company and the shares moved that much.
 - **Earnings**: reported figures against a year earlier, the share price reaction, and links to the report and announcement. Foreign companies file yearly rather than quarterly.
 

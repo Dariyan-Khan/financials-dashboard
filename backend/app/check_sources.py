@@ -1,10 +1,11 @@
 """Download every source once and report. Run: python -m app.check_sources"""
 
 import sys
+from datetime import date, timedelta
 
 from . import company, config, service
 from .catalog import BY_ID
-from .sources import ft, prices, sec, stocks
+from .sources import ft, options, prices, sec, stocks
 from .sources.http import SourceError
 
 
@@ -13,6 +14,12 @@ def main() -> int:
             for code in service.fred_codes()}
     jobs |= {"Bank of England": prices.fetch_boe, "ECB exchange rates": prices.fetch_ecb_fx,
              "Bundesbank": prices.fetch_bundesbank}
+    def option_days(ticker: str):
+        month = date.today().replace(day=1)
+        month = (month - timedelta(days=1)).replace(day=1)  # the last full month
+        days = options.fetch_month(ticker, month, False)
+        return {ticker: [(d, c + p) for d, c, p in days]}
+    jobs |= {f"OCC options {t}": (lambda t=t: option_days(t)) for t in service.TICKERS}
     if config.TIINGO_API_KEY:
         jobs["Tiingo"] = lambda: stocks.fetch(service.TICKERS)
     else:
