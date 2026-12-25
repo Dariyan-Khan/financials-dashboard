@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { formatChange, formatDay, formatValue, PERIODS } from "@/lib/format";
-import type { Company, Compared, Indicator, OptionVolume, Report } from "@/lib/types";
+import type { Company, Compared, Futures, Indicator, OptionVolume, Report } from "@/lib/types";
 import { LineChart } from "./LineChart";
 import { SeriesChart } from "./SeriesChart";
 
@@ -60,6 +60,7 @@ export function CompanyView({ indicator: i, spot }: {
             {formatDay(spot.as_of)} ({formatChange(spot, spot.changes["1d"])} on the day)
           </p>
         )}
+        {FUTURES.includes(i.id) && <FuturesPrice id={i.id} />}
         {i.outlier && <p><span className="watch">Unusual</span> {i.outlier.text}.</p>}
         {body?.next_results && (
           <p>
@@ -125,6 +126,43 @@ export function CompanyView({ indicator: i, spot }: {
           <ul>{body.problems.map((p) => <li key={p}>{p}</li>)}</ul>
         </details>
       )}
+    </div>
+  );
+}
+
+/** The funds whose futures price is free to look up. */
+const FUTURES = ["gld", "slv", "bno", "uso"];
+
+function FuturesPrice({ id }: { id: string }) {
+  const { body } = useJson<Futures>(`/api/company/${id}/futures`);
+  const f = body?.latest;
+  if (body && !body.has_key) {
+    return (
+      <p className="muted small">
+        To see the futures price, get a free key from api-ninjas.com, then run ./start.command --key
+        on your computer.
+      </p>
+    );
+  }
+  if (body?.problem) return <p className="muted small">{body.problem}.</p>;
+  if (!f) return null;
+  const dollars = (v: number) => `$${formatValue({ decimals: 2, unit: "" }, v)}`;
+  const month = f.month && new Date(`${f.month}-01T00:00:00Z`).toLocaleDateString("en-GB", {
+    month: "long", year: "numeric", timeZone: "UTC",
+  });
+  return (
+    <div>
+      <p>
+        <b>Futures price: {dollars(f.price)} per {f.per}</b>
+        {f.as_of && `, on ${formatDay(f.as_of)}`}
+        {f.change != null && ` (${formatChange({ change: "pct" }, f.change)} on the day)`}
+      </p>
+      <p className="muted small">
+        {month && `For delivery in ${month}. `}
+        {f.position != null && f.low != null && f.high != null &&
+          `${Math.round(f.position * 100)}% of the way from the year's low of ${dollars(f.low)} to its high of ${dollars(f.high)}. `}
+        Source: <a href="https://api-ninjas.com" target="_blank" rel="noreferrer">API Ninjas</a>
+      </p>
     </div>
   );
 }

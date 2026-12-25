@@ -75,6 +75,7 @@ To run on invented numbers with no network, start the backend with `DEMO=1`. To 
 | FRED | Equity indices and sectors, volatility indices, Treasuries, inflation expectations, credit spreads, broad dollar, oil, gas, Bitcoin, Ether |
 | Tiingo (free key) | Bellwether stocks, index ETFs and commodity funds |
 | Alpha Vantage (free key) | Upcoming earnings dates, gold and silver spot prices |
+| API Ninjas (free key) | Latest gold, silver, Brent and WTI futures settlement, never saved |
 | OCC | Call and put volume, through its [address for scripts](https://www.theocc.com/market-data/market-data-reports/other-market-data-info/batch-processing/volume-query-batch-processing). Finished months are kept in `backend/.cache`, so do not delete it if you want more than two years |
 | SEC EDGAR (contact email) | Company filings and reported figures |
 | Bank of England | 10-year gilt, SONIA |
@@ -106,7 +107,7 @@ Tiles are sized by company value: the latest price times the share counts in `ba
 
 ### Commodities and index ETFs
 
-Gold, silver, oil, copper, gas, corn and the main indices follow US-listed funds, because no free official source has them all daily. Gold and silver funds hold the metal. The oil, copper, gas and corn funds hold futures, so over months they can drift from the spot price. Each has the same page as a stock, without filings or earnings. There is no dependable free source of futures price history, so the dashboard does not show futures prices themselves. Tiingo allows 50 requests an hour and the lists now use 46, so take one out before adding many more.
+Gold, silver, oil, copper, gas, corn and the main indices follow US-listed funds, because no free official source has them all daily. Gold and silver funds hold the metal. The oil, copper, gas and corn funds hold futures, so over months they can drift from the spot price. Each has the same page as a stock, without filings or earnings. Gold, silver, Brent and WTI pages also show the latest futures settlement, with a free [API Ninjas](https://api-ninjas.com) key. That plan is for evaluation and non-commercial use and does not allow its prices to be stored, so they are looked up each time and there is no history. Tiingo allows 50 requests an hour and the lists now use 46, so take one out before adding many more.
 
 ### Sectors
 

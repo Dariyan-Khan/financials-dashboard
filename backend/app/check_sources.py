@@ -5,7 +5,7 @@ from datetime import date, timedelta
 
 from . import company, config, service
 from .catalog import BY_ID
-from .sources import earnings, ft, metals, options, prices, sec, stocks
+from .sources import earnings, ft, futures, metals, options, prices, sec, stocks
 from .sources.http import SourceError
 
 
@@ -31,6 +31,13 @@ def main() -> int:
     else:
         print("skip  Alpha Vantage            ALPHA_VANTAGE_API_KEY is not set")
     failed = 0
+    for id_ in futures.NAMES if config.API_NINJAS_KEY else ():
+        try:
+            latest = futures.fetch(id_)
+            print(f"ok    {'Futures ' + id_:24} {latest['contract']} settled {latest['as_of']}")
+        except Exception as error:
+            failed += 1
+            print(f"FAIL  {'Futures ' + id_:24} {error}")
     for name, fetch in jobs.items():
         try:
             for key, points in fetch().items():

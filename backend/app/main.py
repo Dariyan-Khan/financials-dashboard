@@ -2,8 +2,10 @@ from typing import Annotated, Literal
 
 from fastapi import FastAPI, HTTPException, Query
 
-from . import catalysts, company, config, service
+from . import catalysts, company, config, demo, service
 from .catalog import BY_ID
+from .sources import futures
+from .sources.http import SourceError
 
 app = FastAPI(title="Markets dashboard API")
 
@@ -47,3 +49,18 @@ def company_options(id_: str) -> dict:
 @app.get("/api/calendar")
 def calendar(page: Literal["equities", "commodities"] = "equities") -> dict:
     return catalysts.upcoming(page)
+
+
+@app.get("/api/company/{id_}/futures")
+def commodity_futures(id_: str) -> dict:
+    """The latest settlement. Never saved: see sources/futures.py."""
+    if id_ not in futures.NAMES:
+        raise HTTPException(404, "No futures price for this")
+    if config.DEMO:
+        return {"has_key": True, "latest": demo.future(id_), "problem": None}
+    if not config.API_NINJAS_KEY:
+        return {"has_key": False, "latest": None, "problem": None}
+    try:
+        return {"has_key": True, "latest": futures.fetch(id_), "problem": None}
+    except SourceError as error:
+        return {"has_key": True, "latest": None, "problem": str(error)}

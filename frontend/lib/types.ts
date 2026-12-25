@@ -139,3 +139,19 @@ export type Calendar = {
   missing_after: string | null;
   problem: string | null;
 };
+
+export type Futures = {
+  has_key: boolean;
+  latest: {
+    price: number;
+    per: string;
+    change: number | null;
+    low: number | null;
+    high: number | null;
+    position: number | null;
+    contract: string | null;
+    month: string | null;
+    as_of: string | null;
+  } | null;
+  problem: string | null;
+};

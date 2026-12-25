@@ -1,7 +1,7 @@
 import httpx
 import pytest
 
-from app.sources import ft, http, metals, prices, stocks
+from app.sources import ft, futures, http, metals, prices, stocks
 from app.sources.http import SourceError
 
 
@@ -132,3 +132,20 @@ def test_metal_prices_skip_weekends():
 def test_metals_explain_a_refusal():
     with pytest.raises(SourceError, match="no gold prices"):
         metals.parse(b'{"Information": "limit"}', "GOLD")
+
+
+FUTURE = b"""{"name": "Gold", "unit": "troy_ounce", "currency_unit": "%s", "price": 4400,
+  "change_24h_percent": -0.4, "low_52w": 4000, "high_52w": 4500, "updated": 1798146000,
+  "futures_contract": "GCG27", "futures_contract_month": "2027-02"}"""
+
+
+def test_futures_show_where_the_price_sits_in_its_year():
+    out = futures.parse(FUTURE % b"USD")
+    assert (out["price"], out["per"], out["position"]) == (4400, "ounce", 0.8)
+    assert (out["month"], out["as_of"]) == ("2027-02", "2026-12-24")
+    assert futures.parse(FUTURE % b"USX")["price"] == 44
+
+
+def test_futures_reject_an_error_message():
+    with pytest.raises(SourceError):
+        futures.parse(b'{"error": "upgrade"}')

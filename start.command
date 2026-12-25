@@ -25,9 +25,15 @@ if [ "$1" = "--key" ]; then
   read -rsp "   Paste it here (nothing will show): " alpha; echo
   alpha=${alpha:-$(saved ALPHA_VANTAGE_API_KEY)}
   [ -z "$alpha" ] || [[ "$alpha" =~ ^[A-Za-z0-9]{8,}$ ]] || bad "That does not look like an Alpha Vantage key."
+  echo
+  echo "4. Gold, silver and oil futures. Get a free key from https://api-ninjas.com"
+  read -rsp "   Paste it here (nothing will show): " ninjas; echo
+  ninjas=${ninjas:-$(saved API_NINJAS_KEY)}
+  [ -z "$ninjas" ] || [[ "$ninjas" =~ ^[A-Za-z0-9+/=_-]{16,}$ ]] || bad "That does not look like an API Ninjas key."
   umask 077
-  { grep -vE '^(TIINGO_API_KEY|SEC_CONTACT|ALPHA_VANTAGE_API_KEY)=' backend/.env 2>/dev/null
+  { grep -vE '^(TIINGO_API_KEY|SEC_CONTACT|ALPHA_VANTAGE_API_KEY|API_NINJAS_KEY)=' backend/.env 2>/dev/null
     echo "TIINGO_API_KEY=$tiingo"; echo "SEC_CONTACT=$email"; echo "ALPHA_VANTAGE_API_KEY=$alpha"
+    echo "API_NINJAS_KEY=$ninjas"
   } >backend/.env.new && mv backend/.env.new backend/.env \
     || { echo "The answers could not be saved."; exit 1; }
   echo; echo "Saved. If the dashboard is running, stop it and start it again."

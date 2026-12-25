@@ -102,3 +102,11 @@ def earnings_dates(tickers: list[str]) -> list[dict]:
                     "when": rng.choice(["before", "after"]),
                     "estimate": round(rng.uniform(.5, 9), 2)})
     return out
+
+
+def future(id_: str) -> dict:
+    price, per = {"gld": (4380.0, "ounce"), "slv": (61.2, "ounce"), "bno": (76.4, "barrel"),
+                  "uso": (72.1, "barrel")}[id_]
+    return {"price": price, "per": per, "change": -.6, "low": price * .7, "high": price * 1.05,
+            "position": .857, "contract": "DEMO27", "month": "2027-02",
+            "as_of": (date.today() - timedelta(days=1)).isoformat()}

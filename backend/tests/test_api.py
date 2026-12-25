@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 from app import config, service, store
 from app.catalog import CATALOG
 from app.main import app
+from app.sources import futures
 from app.sources.http import SourceError
 
 client = TestClient(app)
@@ -113,3 +114,14 @@ def test_spot_links_point_at_prices_with_a_unit():
     linked = [i for i in CATALOG if i.spot]
     assert {i.key for i in linked} == {"GLD", "SLV", "BNO", "USO", "UNG"}
     assert all(rows[i.spot].per for i in linked)
+
+
+def test_futures_are_never_saved(monkeypatch, tmp_path):
+    monkeypatch.setattr(config, "DEMO", False)
+    monkeypatch.setattr(config, "API_NINJAS_KEY", "key")
+    asked = []
+    monkeypatch.setattr(futures, "fetch", lambda id_: asked.append(id_) or {"price": 1})
+    for _ in range(2):
+        assert client.get("/api/company/gld/futures").json()["latest"] == {"price": 1}
+    assert asked == ["gld", "gld"] and not list(tmp_path.iterdir())
+    assert client.get("/api/company/corn/futures").status_code == 404
