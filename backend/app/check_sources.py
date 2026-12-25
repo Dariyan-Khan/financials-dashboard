@@ -2,8 +2,9 @@
 
 import sys
 
-from . import config, service
-from .sources import ft, prices, stocks
+from . import company, config, service
+from .catalog import BY_ID
+from .sources import ft, prices, sec, stocks
 from .sources.http import SourceError
 
 
@@ -20,9 +21,10 @@ def main() -> int:
     for name, fetch in jobs.items():
         try:
             for key, points in fetch().items():
-                if not points:
+                if not points and not key.endswith(" splits"):
                     raise SourceError(f"{key} came back empty")
-                print(f"ok    {name:24} {key:18} {len(points):5} days, latest {points[-1][0]}")
+                if points:
+                    print(f"ok    {name:24} {key:18} {len(points):5} days, latest {points[-1][0]}")
         except Exception as error:
             failed += 1
             print(f"FAIL  {name:24} {error}")
@@ -31,6 +33,27 @@ def main() -> int:
     except Exception as error:
         failed += 1
         print(f"FAIL  {'FT headlines':24} {error}")
+    try:
+        ciks = sec.fetch_tickers()
+    except Exception as error:
+        failed, ciks = failed + 1, {}
+        print(f"FAIL  {'SEC company list':24} {error}")
+    for ticker in service.TICKERS if ciks else []:
+        name = BY_ID[ticker.lower()].name
+        try:
+            data = sec.fetch_company(ciks[ticker], name)
+            latest = data["reports"][0]
+            if not latest["figures"]:
+                raise SourceError(f"no figures in the {latest['form']} filed {latest['filed']}")
+            print(f"ok    {'SEC ' + ticker:24} {len(data['events'])} events, {latest['form']} to "
+                  f"{latest['period']}: {' '.join(company.takeaways(latest['figures']))}")
+            full = sum(len(r["figures"]) == 3 for r in data["reports"])
+            results = [f["accepted"] for f in data["events"] if "2.02" in f["items"]]
+            print(f"      all three figures in {full} of {len(data['reports'])} reports, "
+                  f"last results sent {results[0] if results else 'never'}")
+        except Exception as error:
+            failed += 1
+            print(f"FAIL  {'SEC ' + ticker:24} {type(error).__name__} {error}")
     print(f"\n{failed} failed" if failed else "\nEvery source works")
     return 1 if failed else 0
 

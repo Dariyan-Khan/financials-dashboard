@@ -66,11 +66,15 @@ def _download(source: str, key: str) -> tuple[Points, str | None]:
     if source == "fred":
         data, problem = store.load(f"fred_{key}", lambda: prices.fetch_fred(key))
     elif source == "tiingo":
-        data, problem = store.load(f"stocks_{_STOCKS_ID}", lambda: stocks.fetch(TICKERS),
+        data, problem = store.load(f"stocks2_{_STOCKS_ID}", lambda: stocks.fetch(TICKERS),
                                    stocks.CACHE_TTL)
     else:
         data, problem = store.load(source, _SHARED[source])
     return [(d, v) for d, v in (data or {}).get(key, [])], problem
+
+
+def splits(ticker: str) -> Points:
+    return [] if config.DEMO else _download("tiingo", f"{ticker} splits")[0]
 
 
 def _needed(ids: list[str]) -> dict[str, tuple[str, str]]:

@@ -44,3 +44,26 @@ def news() -> list[dict]:
                 ("bitcoin", "crypto")])]
 
 
+
+
+def filings() -> dict:
+    """An invented company's filings: two years of results and one big deal."""
+    def day(back: int) -> str:
+        return (date.today() - timedelta(days=back)).isoformat()
+
+    def filing(form: str, back: int, items: tuple[str, ...] = (), **more) -> dict:
+        return {"form": form, "filed": day(back), "period": day(back + 25), "items": list(items),
+                "accepted": f"{day(back)}T21:05:00.000Z", "number": f"demo-{form}-{back}",
+                "url": "https://www.sec.gov/search-filings"} | more
+
+    def figures(n: int, scale: int) -> dict:
+        return {"revenue": {"now": (30 - n) * 1e9 * scale, "before": (25 - n) * 1e9 * scale,
+                            "currency": "USD"},
+                "profit": {"now": (9 - n * .4) * 1e9 * scale, "before": (7 - n * .4) * 1e9 * scale,
+                           "currency": "USD"},
+                "eps": {"now": 2.5 - n * .1, "before": 2.0 - n * .1, "currency": "USD"}}
+    return {"events": sorted([filing("8-K", 36 + 91 * n, ("2.02",)) for n in range(8)]
+                             + [filing("8-K", 60, ("2.01",))],
+                             key=lambda f: f["accepted"], reverse=True),
+            "reports": [filing("10-K" if n % 4 == 2 else "10-Q", 35 + 91 * n,
+                               figures=figures(n, 4 if n % 4 == 2 else 1)) for n in range(8)]}

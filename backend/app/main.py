@@ -2,7 +2,7 @@ from typing import Annotated
 
 from fastapi import FastAPI, HTTPException, Query
 
-from . import config, service
+from . import company, config, service
 from .catalog import BY_ID
 
 app = FastAPI(title="Markets dashboard API")
@@ -28,3 +28,10 @@ def series(id_: str, days: Annotated[int, Query(ge=7, le=config.HISTORY_DAYS)] =
     if id_ not in BY_ID:
         raise HTTPException(404, "No such indicator")
     return service.history(id_, days)
+
+
+@app.get("/api/company/{id_}")
+def company_page(id_: str) -> dict:
+    if id_ not in BY_ID or not BY_ID[id_].sector or not service.has_stocks():
+        raise HTTPException(404, "No such company")
+    return company.page(id_)

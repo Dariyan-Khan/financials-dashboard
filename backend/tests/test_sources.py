@@ -98,7 +98,7 @@ def _tiingo(monkeypatch, status):
         asked.append((url, headers["Authorization"]))
         if "/BAD/" in url:
             return httpx.Response(status)
-        return httpx.Response(200, content=b"date,adjClose\n2026-12-22,1\n")
+        return httpx.Response(200, content=b"date,adjClose,splitFactor\n2026-12-22,1,10\n")
     monkeypatch.setattr(http.httpx, "get", answer)
     monkeypatch.setattr(stocks.config, "TIINGO_API_KEY", "secret")
     return asked
@@ -107,7 +107,8 @@ def _tiingo(monkeypatch, status):
 def test_a_missing_stock_does_not_hide_the_others(monkeypatch):
     asked = _tiingo(monkeypatch, 404)
     out = stocks.fetch(["BAD", "NVDA"])
-    assert out == {"BAD": [], "NVDA": [("2026-12-22", 1.0)]}
+    assert out == {"BAD": [], "BAD splits": [], "NVDA": [("2026-12-22", 1.0)],
+                   "NVDA splits": [("2026-12-22", 10.0)]}
     assert all(key == "Token secret" and "secret" not in url for url, key in asked)
 
 
