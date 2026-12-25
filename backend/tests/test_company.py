@@ -71,7 +71,7 @@ MOVES = {"2026-12-21": (0.1, 0.1), "2026-12-22": (-6.0, -3.0), "2026-12-23": (0.
     ("2026-12-19T12:00:00.000Z", "2026-12-21"),   # a Saturday
     ("2026-12-23T22:00:00.000Z", None)])          # no price yet
 def test_news_is_matched_to_the_session_that_could_react(when, day):
-    assert company._session(MOVES, company.datetime.fromisoformat(when)) == day
+    assert company.session(MOVES, company.datetime.fromisoformat(when)) == day
 
 
 def _filing(items, accepted):

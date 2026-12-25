@@ -13,7 +13,7 @@ def main() -> int:
     jobs = {f"FRED {code}": (lambda k=code: prices.fetch_fred(k))
             for code in service.fred_codes()}
     jobs |= {"Bank of England": prices.fetch_boe, "ECB exchange rates": prices.fetch_ecb_fx,
-             "Bundesbank": prices.fetch_bundesbank}
+             "Bundesbank": prices.fetch_bundesbank, "ONS": prices.fetch_ons}
     def option_days(ticker: str):
         month = date.today().replace(day=1)
         month = (month - timedelta(days=1)).replace(day=1)  # the last full month

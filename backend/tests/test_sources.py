@@ -23,7 +23,7 @@ def test_fred_rejects_a_page_that_is_not_a_table():
 
 
 def test_boe_handles_series_that_end_on_different_days():
-    raw = b"DATE,IUDMNPY,IUDSOIA\r\n17 Dec 2026,5,3.9875\r\n18 Dec 2026,,3.9863\r\n"
+    raw = b"DATE,IUDMNPY,IUDSOIA,IUDBEDR\r\n17 Dec 2026,5,3.9875,4\r\n18 Dec 2026,,3.9863,4\r\n"
     out = prices.parse_boe(raw)
     assert out["IUDMNPY"] == [("2026-12-17", 5.0)]
     assert out["IUDSOIA"][-1] == ("2026-12-18", 3.9863)
@@ -149,3 +149,9 @@ def test_futures_show_where_the_price_sits_in_its_year():
 def test_futures_reject_an_error_message():
     with pytest.raises(SourceError):
         futures.parse(b'{"error": "upgrade"}')
+
+
+def test_ons_reads_only_the_monthly_rows():
+    raw = b'"Title","CPI ANNUAL RATE"\n"Release date","16-12-2026"\n"2025","3.4"\n' \
+          b'"2026 Q3","3.5"\n"2026 OCT","3.6"\n"2026 NOV","3.6"\n'
+    assert prices.parse_ons(raw) == {"D7G7": [("2026-10-01", 3.6), ("2026-11-01", 3.6)]}

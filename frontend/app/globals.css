@@ -324,3 +324,19 @@ th.number { text-align: right; }
   .heat-tiles.large .tile-heat:nth-child(n) { grid-column: auto; }
 }
 .tile-heat small { font-size: 0.6875rem; line-height: 1.15; }
+
+/* Rates */
+.heat-tiles.rates { grid-template-columns: repeat(auto-fit, minmax(4.5rem, 1fr)); }
+.heat-tiles.rates.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (min-width: 56rem) { .heat-tiles.rates.three { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.heat-tiles.rates .tile-heat { aspect-ratio: auto; min-height: 5rem; }
+.heat-tiles.rates b { font-size: 0.8125rem; line-height: 1.2; }
+.stroke.curve-month { background: var(--ink-2); }
+.stroke.curve-year { background: var(--axis); }
+.line.curve-month { stroke: var(--ink-2); stroke-width: 1.5; }
+.line.curve-year { stroke: var(--axis); stroke-width: 1.5; }
+.curve-table { margin-top: 0.5rem; font-size: 0.875rem; }
+.curve-table thead th { color: var(--ink-2); font-size: 0.8125rem; }
+.curve-table th, .curve-table td { padding: 0.25rem 0; }
+.curve-table tbody > tr > * { border-top: 1px solid var(--line); }
+.curve-table b { font-weight: 600; }

@@ -25,6 +25,13 @@ def blend(*series: Points, weights: tuple[float, ...]) -> Points:
     return out
 
 
+def year_on_year(points: Points) -> Points:
+    """Annual inflation from a monthly price index."""
+    index = dict(points)
+    return [(d, (v / before - 1) * 100) for d, v in points
+            if (before := index.get(f"{int(d[:4]) - 1}{d[4:]}"))]
+
+
 def move(now: float, before: float, change: str) -> float | None:
     if change == "pct":
         return (now / before - 1) * 100 if before else None
@@ -42,7 +49,8 @@ def value_on(points: Points, day: str) -> float | None:
     return points[index - 1][1] if index else None
 
 
-def changes(points: Points, change: str, unit: str) -> dict[str, float | None]:
+def changes(points: Points, change: str, unit: str,
+            monthly: bool = False) -> dict[str, float | None]:
     day, now = points[-1]
     latest = date.fromisoformat(day)
     before = {
@@ -51,6 +59,8 @@ def changes(points: Points, change: str, unit: str) -> dict[str, float | None]:
         "1m": value_on(points, (latest - timedelta(days=30)).isoformat()),
         "ytd": value_on(points, f"{latest.year - 1}-12-31"),
     }
+    if monthly:  # one figure a month, so there is no day or week to compare
+        before |= {"1d": None, "1w": None, "1m": before["1d"]}
     factor = scale(change, unit)
     out = {}
     for period, old in before.items():
@@ -90,9 +100,12 @@ def standing(points: Points, days: int = 252) -> dict | None:
             "percentile": percentile, "unusual": not RARE < percentile < 100 - RARE}
 
 
-def daily_moves(points: Points) -> dict[str, tuple[float, float | None]]:
-    """Each day's percent change, and its size against the year before that day."""
-    returns = [(b[0], (b[1] / a[1] - 1) * 100) for a, b in zip(points, points[1:], strict=False)]
+def daily_moves(points: Points, change: str = "pct",
+                unit: str = "") -> dict[str, tuple[float, float | None]]:
+    """Each day's change, and its size against the year before that day."""
+    factor = scale(change, unit)
+    returns = [(b[0], m * factor) for a, b in zip(points, points[1:], strict=False)
+               if (m := move(b[1], a[1], change)) is not None]
     out = {}
     for n, (day, change) in enumerate(returns):
         before = [r for _, r in returns[max(0, n - 252):n]]

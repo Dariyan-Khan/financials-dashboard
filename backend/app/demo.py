@@ -28,12 +28,38 @@ _SHAPE = {
     "RSP": (195, 0.009), "VGK": (85, 0.01), "EWU": (45, 0.009), "EWJ": (85, 0.011),
     "EEM": (58, 0.012), "FXI": (38, 0.017), "GLD": (400, 0.01), "SLV": (55, 0.02),
     "BNO": (32, 0.019), "USO": (75, 0.02), "CPER": (35, 0.014), "UNG": (12, 0.035),
-    "CORN": (19, 0.013), "GOLD": (4350, 0.01), "SILVER": (60, 0.02),
+    "CORN": (19, 0.013), "GOLD": (4350, 0.01), "SILVER": (60, 0.02), "TLT": (88, 0.008),
+    "DGS30": (4.8, .009), "DGS5": (4.0, .012), "DGS1": (3.8, .006), "DGS3MO": (3.8, .003),
     "NASDAQNETR": (7000, .0095), "NASDAQXNDX": (22000, .0095),
 }
 
 
+# Central bank rates move in steps, and price indices once a month.
+_STEPS = {"DFEDTARU": (5.5, 7), "IUDBEDR": (5.25, 6), "ECBDFR": (4.0, 8)}
+_MONTHLY = {"CPIAUCSL": .0026, "CPILFESL": .0025, "PCEPILFE": .0022}
+
+
+def _slow(key: str) -> list[tuple[str, float]]:
+    today, rng, out = date.today(), random.Random(key), []
+    if key in _STEPS:
+        start, cuts = _STEPS[key]
+        for n in range(1095, 0, -1):
+            day = today - timedelta(days=n)
+            if day.weekday() < 5:
+                out.append((day.isoformat(), start - .25 * min(cuts, (1095 - n) // 120)))
+        return out
+    level = 100.0
+    for n in range(36, 0, -1):
+        year, month = divmod(today.year * 12 + today.month - 1 - n, 12)
+        level *= 1 + rng.gauss(_MONTHLY.get(key, 0), .0008)
+        value = level if key in _MONTHLY else 3.2 + rng.gauss(0, .15)
+        out.append((date(year, month + 1, 1).isoformat(), round(value, 4)))
+    return out
+
+
 def series(key: str) -> list[tuple[str, float]]:
+    if key in _STEPS or key in _MONTHLY or key == "D7G7":
+        return _slow(key)
     level, daily = _SHAPE.get(key, (1500, .01))
     rng = random.Random(key)
     day, end, drift, out = date.today() - timedelta(days=1095), date.today(), 0.0, []

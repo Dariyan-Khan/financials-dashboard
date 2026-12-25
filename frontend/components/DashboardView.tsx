@@ -6,12 +6,13 @@ import type { Dashboard, News, Period } from "@/lib/types";
 import { CatalystCalendar } from "./CatalystCalendar";
 import { CompanyView } from "./CompanyView";
 import { Glance } from "./Glance";
-import { CommodityMap, HeatMap } from "./HeatMap";
+import { CommodityMap, HeatMap, RatesMap } from "./HeatMap";
 import { Headlines } from "./Headlines";
 import { IndicatorTable } from "./IndicatorTable";
 import { Movers } from "./Movers";
 import { Outliers } from "./Outliers";
 import { PeriodPicker } from "./PeriodPicker";
+import { RatesOverview } from "./RatesOverview";
 import { SectorBars } from "./SectorBars";
 import { Signals } from "./Signals";
 
@@ -167,7 +168,14 @@ export function DashboardView() {
             {digest && (
               <Movers indicators={shown} perPage={3} onSelect={show} />
             )}
-            {page.id === "rates" && <Movers indicators={shown} onSelect={show} />}
+            {page.id === "rates" && (
+              <>
+                <RatesMap indicators={data.indicators} period={period} onSelect={show} />
+                <RatesOverview />
+                <CatalystCalendar page="rates" onSelect={show} />
+                <Movers indicators={shown} onSelect={show} />
+              </>
+            )}
             {(digest || signals.length > 0) && <Signals signals={signals} />}
             {page.id === "equities" && (
               <>

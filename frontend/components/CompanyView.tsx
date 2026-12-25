@@ -6,10 +6,12 @@ import type { Company, Compared, Futures, Indicator, OptionVolume, Report } from
 import { LineChart } from "./LineChart";
 import { SeriesChart } from "./SeriesChart";
 
-export function useJson<T>(url: string) {
+/** Pass null to ask for nothing. */
+export function useJson<T>(url: string | null) {
   const [body, setBody] = useState<T | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
+    if (!url) return;
     const abort = new AbortController();
     fetch(url, { cache: "no-store", signal: abort.signal })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
@@ -20,6 +22,10 @@ export function useJson<T>(url: string) {
   return { body, failed };
 }
 
+const BACK: Record<string, string> = {
+  commodities: "Commodities", rates: "Rates & inflation",
+};
+
 const compact = (v: number) =>
   v.toLocaleString("en-GB", { notation: "compact", maximumFractionDigits: 1 });
 
@@ -28,21 +34,24 @@ export function CompanyView({ indicator: i, spot }: {
   /** For a commodity fund, the price of the thing itself. */
   spot?: Indicator;
 }) {
+  const traded = i.source === "Tiingo"; // a stock or a fund, with a share price and options
   const { body, failed } = useJson<Company>(`/api/company/${i.id}`);
-  const options = useJson<OptionVolume>(`/api/company/${i.id}/options`);
+  const options = useJson<OptionVolume>(traded ? `/api/company/${i.id}/options` : null);
   return (
     <div className="content company">
       <section className="wide" aria-labelledby="company-heading">
         <a className="back" href={`#${i.page}`}>
-          Back to {i.page === "commodities" ? "Commodities" : "Equities"}
+          Back to {BACK[i.page] ?? "Equities"}
         </a>
         <div className="company-top">
           <div>
             <h2 id="company-heading">{i.name}</h2>
-            <p className="muted">{i.key}{body && `, ${body.sector_name}`}</p>
+            <p className="muted">
+              {[traded && i.key, body?.sector_name].filter(Boolean).join(", ")}
+            </p>
           </div>
           <p className="price">
-            <b>{i.value == null ? "n/a" : `$${formatValue(i, i.value)}`}</b>
+            <b>{i.value == null ? "n/a" : `${traded ? "$" : ""}${formatValue(i, i.value)}`}</b>
             {i.as_of && <span className="muted small">Close on {formatDay(i.as_of)}</span>}
           </p>
         </div>
@@ -92,10 +101,16 @@ export function CompanyView({ indicator: i, spot }: {
         </section>
       )}
 
+      {body && !body.volatility && body.compared.length > 0 && (
+        <section className="wide" aria-labelledby="compared-heading">
+          <h2 id="compared-heading">Against the past year</h2>
+          <Comparison rows={body.compared} />
+        </section>
+      )}
       {body && <Volatility company={body} fund={!i.sector} />}
 
       {options.body && options.body.days.length > 1 && <Options volume={options.body} />}
-      {!options.body && !options.failed && (
+      {traded && !options.body && !options.failed && (
         <section><h2>Calls and puts</h2><p className="empty" role="status">Loading a year of option volume.</p></section>
       )}
       {(options.failed || options.body?.days.length === 0) && (

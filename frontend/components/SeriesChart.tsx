@@ -185,7 +185,9 @@ export function SeriesChart({ indicator: i, events = [], start = "6M" }: {
 
       {marked.length > 0 && (
         <>
-          <p className="key muted"><span><i className="earnings-key" /> Reported results</span></p>
+          {marked.length > numbered.length && (
+            <p className="key muted"><span><i className="earnings-key" /> Reported results</span></p>
+          )}
           <ol className="event-list">
             {numbered.map((e, n) => (
               <li key={e.date + e.title}>

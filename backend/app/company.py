@@ -35,11 +35,12 @@ _ALSO_KNOWN = {"googl": "Alphabet|Google", "tmus": "T-Mobile", "ge": "GE Aerospa
                "spy": "S&P 500|Wall Street", "qqq": "Nasdaq", "dia": "Dow Jones",
                "gld": "[Gg]old|[Bb]ullion", "slv": "[Ss]ilver", "cper": "[Cc]opper",
                "bno": "[Oo]il|[Cc]rude|Brent|Opec|OPEC", "uso": "[Oo]il|[Cc]rude|Opec|OPEC",
+               "tlt": "[Tt]reasur(?:y|ies)|US bonds?",
                "ung": "[Nn]atural gas|[Gg]as prices", "corn": "[Cc]orn|[Mm]aize",
                "gs": "Goldman Sachs|Goldman", "asml": "ASML", "lly": "Eli Lilly|Lilly"}
 
 
-def _session(moves: dict[str, tuple[float, float | None]], when: datetime) -> str | None:
+def session(moves: dict[str, tuple[float, float | None]], when: datetime) -> str | None:
     """The first trading day whose close could reflect news from this moment."""
     local = when.astimezone(NEW_YORK)
     day = local.date() + timedelta(days=local.hour >= 16)
@@ -71,7 +72,7 @@ def _events(filings: list[dict], splits: Points, moves: dict,
     """What to mark on the chart, oldest first."""
     out = []
     for f in filings:
-        day = _session(moves, datetime.fromisoformat(f["accepted"]))
+        day = session(moves, datetime.fromisoformat(f["accepted"]))
         if not day:
             continue
         move = moves[day]
@@ -110,7 +111,7 @@ def _news(indicator: Indicator, events: list[dict], stories: list[dict], moves: 
     for story in stories:
         if not named.search(story["title"]):
             continue
-        day = _session(moves, datetime.fromisoformat(story["published"]))
+        day = session(moves, datetime.fromisoformat(story["published"]))
         if day and day >= start and _unusual(moves[day]):
             out.append({"title": story["title"], "url": story["url"], "source": "Financial Times",
                         "date": day, "why": f"{_moved(moves[day])}."})
@@ -179,7 +180,7 @@ def _earnings(data: dict, moves: dict) -> list[dict]:
 
 
 def _announcement(filing: dict | None, moves: dict) -> dict:
-    day = filing and _session(moves, datetime.fromisoformat(filing["accepted"]))
+    day = filing and session(moves, datetime.fromisoformat(filing["accepted"]))
     return {"announcement": filing["url"] if filing else None,
             "reaction": f"{_moved(moves[day])}, on the results." if day else None}
 
@@ -204,7 +205,7 @@ def _filings(indicator: Indicator) -> tuple[dict, str | None]:
     return data or empty, problem
 
 
-def _compare(name: str, points: Points, unit: str, decimals: int) -> dict | None:
+def compare(name: str, points: Points, unit: str, decimals: int) -> dict | None:
     found = analytics.standing(points)
     return found and found | {"name": name, "unit": unit, "decimals": decimals}
 
@@ -214,9 +215,9 @@ def option_volume(id_: str) -> dict:
     ticker = BY_ID[id_].key
     days, problem = (demo.option_days(ticker), None) if config.DEMO else options.load(ticker)
     ratio = [(d, p / c) for d, c, p in days if c]
-    rows = [_compare("Calls traded", [(d, c) for d, c, _ in days], "", 0),
-            _compare("Puts traded", [(d, p) for d, _, p in days], "", 0),
-            _compare("Puts for each call", ratio, "", 2)]
+    rows = [compare("Calls traded", [(d, c) for d, c, _ in days], "", 0),
+            compare("Puts traded", [(d, p) for d, _, p in days], "", 0),
+            compare("Puts for each call", ratio, "", 2)]
     start = (date.today() - timedelta(days=365)).isoformat()
     return {"days": [d for d in days if d[0] >= start],
             "ratio": [r for r in ratio if r[0] >= start],
@@ -234,8 +235,8 @@ def page(id_: str) -> dict:
     events = _events(data["events"], service.splits(indicator.key), moves,
                      bool(indicator.sector))
     size = [(d, abs(change)) for d, (change, _) in moves.items()]
-    compared = [_compare("Size of the latest daily move", size, "%", 1),
-                _compare("Volatility over the past month",
+    compared = [compare("Size of the latest daily move", size, "%", 1),
+                compare("Volatility over the past month",
                          analytics.realised_volatility(points), "%", 0)]
     if compared[0] and compared[0]["percentile"] < 50:
         compared[0]["unusual"] = False  # a very quiet day is not worth a flag
@@ -243,7 +244,8 @@ def page(id_: str) -> dict:
     return {
         "generated_at": datetime.now(UTC).isoformat(),
         "sector_name": BY_ID[indicator.sector].name if indicator.sector else
-        "Commodity fund" if indicator.group == "commodities" else "Index ETF",
+        {"commodities": "Commodity fund", "bonds": "Bond ETF"}.get(
+            indicator.group, "Index ETF"),
         "events": events,
         "compared": [c for c in compared if c],
         "has_filings": config.DEMO or bool(config.SEC_CONTACT),

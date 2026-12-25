@@ -33,6 +33,22 @@ _2027 = [
      _FRANKFURT, "https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html",
      "02-04 03-18 04-29 06-10 07-22 09-09 10-28 12-16"),
 ]
+# These matter mainly to rates and currencies, so they are only on that page.
+_RATES_2027 = [
+    ("UK CPI", "UK inflation (CPI)", "Shapes what the Bank of England does next.", time(7), _LONDON,
+     "https://www.ons.gov.uk/economy/inflationandpriceindices",
+     "01-20 02-17 03-24 04-21 05-19 06-16 07-21 08-18 09-15 10-20 11-17 12-15"),
+    ("PCE", "US inflation (PCE)", "The measure the Fed's 2% target is for.", time(8, 30), _NEW_YORK,
+     "https://www.bea.gov/data/personal-consumption-expenditures-price-index",
+     "01-28 02-25 03-31 04-29 05-27 06-25 07-29 08-25 09-30 10-28 11-24 12-22"),
+    ("BoJ", "Bank of Japan decision", "Sets Japanese interest rates. It comes in the UK's early "
+     "morning, at no fixed time.", None, None, "https://www.boj.or.jp/en/mopo/mpmsche_minu/",
+     "01-22 03-18 04-28 06-11 07-22 09-22 10-29 12-17"),
+    ("EU CPI", "Euro area inflation, first estimate", "Shapes what the ECB does next.", time(11),
+     _FRANKFURT, "https://ec.europa.eu/eurostat/news/release-calendar",
+     "01-06 02-02 03-02 04-01"),  # later dates were not published when this was written
+]
+_LAST_EURO = date(2027, 4, 1)
 # Which of these matter most to commodities: gold follows US interest rates.
 _FOR_COMMODITIES = {"Fed", "CPI", "Jobs"}
 # US holidays on a Monday, which delay that week's oil report to Thursday at noon.
@@ -50,14 +66,24 @@ def _expiry(year: int, month: int) -> date:
     return third_friday - timedelta(days=third_friday in _CLOSED)
 
 
-def market_events(start: date, end: date) -> list[dict]:
+def _typed(rows: list[tuple]) -> list[dict]:
     out = []
-    for short, title, why, clock, zone, url, days in _2027:
+    for short, title, why, clock, zone, url, days in rows:
         for text in days.split():
             day = date.fromisoformat(f"2027-{text}")
             out.append({"date": day.isoformat(), "kind": "market", "short": short, "title": title,
                         "detail": why, "url": url, "id": None,
-                        "at": datetime.combine(day, clock, zone).isoformat()})
+                        "at": datetime.combine(day, clock, zone).isoformat() if clock else None})
+    return out
+
+
+def rates_events(start: date, end: date) -> list[dict]:
+    return [e for e in _typed(_2027 + _RATES_2027)
+            if start.isoformat() <= e["date"] <= end.isoformat()]
+
+
+def market_events(start: date, end: date) -> list[dict]:
+    out = _typed(_2027)
     for n in range((end.year - start.year) * 12 + end.month - start.month + 1):
         year, month = divmod(start.year * 12 + start.month - 1 + n, 12)
         quarterly = (month + 1) % 3 == 0
@@ -127,13 +153,16 @@ def upcoming(page: str = "equities") -> dict:
     end = start + timedelta(days=DAYS)
     stocks = page == "equities"
     rows, problem = _reports() if stocks else ([], None)
-    events = (market_events if stocks else commodity_events)(start, end) + [
+    scheduled = {"equities": market_events, "commodities": commodity_events,
+                 "rates": rates_events}[page]
+    last = _LAST_EURO if page == "rates" else LAST_ENTERED
+    events = scheduled(start, end) + [
         _earnings_event(r) for r in rows if start.isoformat() <= r["date"] <= end.isoformat()]
     return {"start": start.isoformat(), "end": end.isoformat(),
             "events": sorted(events, key=lambda e: (e["date"], e["kind"] != "market", e["short"])),
             "page": page,
             "has_earnings": config.DEMO or bool(config.ALPHA_VANTAGE_API_KEY),
-            "missing_after": LAST_ENTERED.isoformat() if end > LAST_ENTERED else None,
+            "missing_after": last.isoformat() if end > last else None,
             "problem": problem}
 
 

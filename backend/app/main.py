@@ -2,7 +2,7 @@ from typing import Annotated, Literal
 
 from fastapi import FastAPI, HTTPException, Query
 
-from . import catalysts, company, config, demo, service
+from . import catalysts, company, config, demo, rates, service
 from .catalog import BY_ID
 from .sources import futures
 from .sources.http import SourceError
@@ -34,8 +34,11 @@ def series(id_: str, days: Annotated[int, Query(ge=7, le=config.HISTORY_DAYS)] =
 
 @app.get("/api/company/{id_}")
 def company_page(id_: str) -> dict:
+    """A page for a stock, a fund, or a rates market."""
+    if id_ in BY_ID and rates.has_page(BY_ID[id_]):
+        return rates.page(id_)
     if id_ not in BY_ID or BY_ID[id_].source != "tiingo" or not service.has_stocks():
-        raise HTTPException(404, "No such company")
+        raise HTTPException(404, "No such page")
     return company.page(id_)
 
 
@@ -47,7 +50,7 @@ def company_options(id_: str) -> dict:
 
 
 @app.get("/api/calendar")
-def calendar(page: Literal["equities", "commodities"] = "equities") -> dict:
+def calendar(page: Literal["equities", "commodities", "rates"] = "equities") -> dict:
     return catalysts.upcoming(page)
 
 
@@ -64,3 +67,8 @@ def commodity_futures(id_: str) -> dict:
         return {"has_key": True, "latest": futures.fetch(id_), "problem": None}
     except SourceError as error:
         return {"has_key": True, "latest": None, "problem": str(error)}
+
+
+@app.get("/api/rates")
+def rates_overview() -> dict:
+    return rates.overview()

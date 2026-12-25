@@ -98,7 +98,8 @@ def test_stocks_are_left_out_without_a_key(monkeypatch):
     monkeypatch.setattr(service, "_download", lambda *_: ([], None))
     body = client.get("/api/dashboard").json()
     assert body["has_stocks"] is False
-    assert not any(i["sector"] or i["detail"] for i in body["indicators"])
+    assert not any(i["sector"] for i in body["indicators"])
+    assert {i["page"] for i in body["indicators"] if i["detail"]} == {"rates"}
     assert body["problems"] == []
 
 

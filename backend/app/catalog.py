@@ -30,7 +30,9 @@ PAGES = [
     {"id": "rates", "name": "Rates & inflation", "groups": [
         {"id": "yields", "name": "Government yields"},
         {"id": "inflation", "name": "Real yields and expected inflation"},
-        {"id": "policy", "name": "Overnight rates"},
+        {"id": "prices", "name": "Inflation, latest monthly figures"},
+        {"id": "policy", "name": "Central bank and overnight rates"},
+        {"id": "bonds", "name": "Bond ETF"},
         {"id": "fx", "name": "Currencies"},
     ]},
     {"id": "crypto", "name": "Crypto", "groups": [
@@ -46,7 +48,7 @@ class Indicator:
     name: str
     group: str
     change: Change
-    source: str  # fred | boe | ecb_fx | bundesbank | tiingo | metals | derived
+    source: str  # fred | boe | ecb_fx | bundesbank | ons | tiingo | metals | derived
     key: str  # the publisher's series code, or the formula for derived series
     why: str
     unit: str = ""  # shown after the value
@@ -56,6 +58,7 @@ class Indicator:
     max_age: int = 5
     rank: bool = True  # include in "What moved most"
     sector: str = ""  # for a bellwether stock, the id of the sector it speaks for
+    monthly: bool = False  # one figure a month, dated the first of that month
     spot: str = ""  # for a commodity fund, the id of the row with the price itself
     per: str = ""  # for a spot price, what one unit is
     shares: float = 0  # for a bellwether stock, billions of shares: sizes the heat map
@@ -113,6 +116,8 @@ CATALOG: list[Indicator] = [
     _fund("CORN", "Corn", "commodities", "The largest US crop, used for animal feed and fuel. "
           "Tracked by the CORN fund. It holds futures, so over months it can drift from the price "
           "of a bushel."),
+    _fund("TLT", "Long US Treasuries", "bonds", "Tracked by the TLT fund, which holds US "
+          "government bonds of 20 years or more. It falls when long yields rise."),
     # Equities
     Indicator("spx", "S&P 500", "indices", "pct", "fred", "SP500",
               "About 500 of the largest US companies, weighted by size. This is what most people "
@@ -240,6 +245,9 @@ CATALOG: list[Indicator] = [
     Indicator("ust10", "US 10-year", "yields", "bp", "fred", "DGS10",
               "What the US government pays to borrow for ten years. It feeds into mortgages, "
               "company borrowing and share prices.", "%"),
+    Indicator("ust30", "US 30-year", "yields", "bp", "fred", "DGS30",
+              "The longest US government borrowing. Sensitive to inflation and to how much debt "
+              "the government sells.", "%"),
     Indicator("us2s10s", "US 2s10s curve", "yields", "bp", "derived", "(ust10 - ust2) * 100",
               "Below zero, the curve is inverted.", "bp", 0),
     Indicator("real10", "US 10-year real yield", "inflation", "bp", "fred", "DFII10",
@@ -259,6 +267,24 @@ CATALOG: list[Indicator] = [
               "The effective overnight rate the Fed steers.", "%", 2, 7, False),
     Indicator("sonia", "SONIA", "policy", "bp", "boe", "IUDSOIA",
               "The sterling overnight rate, which follows Bank Rate.", "%", 2, 7, False),
+    Indicator("fedtarget", "Fed target, upper end", "policy", "bp", "fred", "DFEDTARU",
+              "The top of the range that the Fed sets at its meetings.", "%", 2, 7, False),
+    Indicator("bankrate", "Bank Rate", "policy", "bp", "boe", "IUDBEDR",
+              "Set by the Bank of England.", "%", 2, 7, False),
+    Indicator("ecbrate", "ECB deposit rate", "policy", "bp", "fred", "ECBDFR",
+              "The European Central Bank's main rate.", "%", 2, 7, False),
+    # Monthly inflation. Nov's figure is dated 1 Nov and can be the latest until late Jan.
+    Indicator("uscpi", "US inflation (CPI)", "prices", "pts", "derived", "CPI, year on year",
+              "Consumer prices against a year before.", "%", 1, 95, False, monthly=True),
+    Indicator("uscore", "US core inflation (CPI)", "prices", "pts", "derived",
+              "Core CPI, year on year", "Leaves out food and energy, which swing about.",
+              "%", 1, 95, False, monthly=True),
+    Indicator("uspce", "US core inflation (PCE)", "prices", "pts", "derived",
+              "Core PCE, year on year", "The measure the Fed watches most. Its 2% target is for "
+              "PCE inflation.", "%", 1, 95, False, monthly=True),
+    Indicator("ukcpi", "UK inflation (CPI)", "prices", "pts", "ons", "D7G7",
+              "Consumer prices against a year before. The Bank of England's target is 2%.",
+              "%", 1, 95, False, monthly=True),
     # Credit
     Indicator("hy", "US high yield spread", "credit", "bp", "fred", "BAMLH0A0HYM2",
               "ICE BofA OAS. Widening while equities rise is a warning.", "%"),

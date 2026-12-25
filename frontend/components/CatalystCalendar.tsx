@@ -7,6 +7,11 @@ import { useJson } from "./CompanyView";
 
 const DAY = 864e5;
 const SOON = 6;
+const INTRO = {
+  equities: "Earnings and market events",
+  commodities: "Oil and crop reports, and the US events that move gold",
+  rates: "Central bank decisions, inflation and jobs",
+};
 const iso = (time: number) => new Date(time).toISOString().slice(0, 10);
 const long = (day: string) =>
   new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", {
@@ -31,7 +36,7 @@ function weekdays(month: string) {
 
 /** What is scheduled over the next three months, for equities or for commodities. */
 export function CatalystCalendar({ page, onSelect }: {
-  page: "equities" | "commodities";
+  page: "equities" | "commodities" | "rates";
   onSelect: (id: string) => void;
 }) {
   const equities = page === "equities";
@@ -57,7 +62,7 @@ export function CatalystCalendar({ page, onSelect }: {
   return (
     <section className="wide" aria-labelledby="calendar-heading">
       <h2 id="calendar-heading">Coming up</h2>
-      <p className="muted">{equities ? "Earnings and market events" : "Oil and crop reports, and the US events that move gold"}. Tap a day to see what is on
+      <p className="muted">{INTRO[page]}. Tap a day to see what is on
         it. Times are in your own time zone.</p>
       {failed && <p className="empty">The calendar could not be loaded.</p>}
       {!body && !failed && <p className="empty" role="status">Loading the calendar.</p>}
@@ -105,12 +110,14 @@ export function CatalystCalendar({ page, onSelect }: {
                 );
               })}
             </div>
-            <p className="key muted">
-              {equities
-                ? <span><i className="swatch earnings" /> Earnings</span>
-                : <span><i className="swatch commodity" /> Commodities</span>}
-              <span><i className="swatch market" /> Whole market</span>
-            </p>
+            {page !== "rates" && (
+              <p className="key muted">
+                {equities
+                  ? <span><i className="swatch earnings" /> Earnings</span>
+                  : <span><i className="swatch commodity" /> Commodities</span>}
+                <span><i className="swatch market" /> Whole market</span>
+              </p>
+            )}
           </div>
 
           <div>
@@ -133,8 +140,7 @@ export function CatalystCalendar({ page, onSelect }: {
       )}
       {body?.missing_after && (
         <p className="muted small">
-          Central bank and US data dates after {formatDay(body.missing_after, true)} have not been
-          added yet.
+          Some dates after {formatDay(body.missing_after, true)} have not been added yet.
         </p>
       )}
       {body?.problem && <p className="muted small">{body.problem}.</p>}

@@ -14,6 +14,7 @@ _SHARED = {  # one download that feeds several indicators
     "boe": prices.fetch_boe,
     "ecb_fx": prices.fetch_ecb_fx,
     "bundesbank": prices.fetch_bundesbank,
+    "ons": prices.fetch_ons,
 }
 
 
@@ -38,6 +39,9 @@ _DERIVED = {
     # Rough shares of the US market by size, set by hand: no free source has the exact weights.
     "tmt": (("fred:NASDAQNQUSB10", "fred:NASDAQNQUSB15"), _blend(0.95, 0.05)),
     "consumer": (("fred:NASDAQNQUSB40", "fred:NASDAQNQUSB45"), _blend(0.75, 0.25)),
+    "uscpi": (("fred:CPIAUCSL",), analytics.year_on_year),
+    "uscore": (("fred:CPILFESL",), analytics.year_on_year),
+    "uspce": (("fred:PCEPILFE",), analytics.year_on_year),
     "ethbtc": (("eth", "btc"), _pair(lambda a, b: a / b)),
 }
 # The rotation signal needs finer sectors than the seven on the page. In order:
@@ -49,13 +53,19 @@ TICKERS = [i.key for i in CATALOG if i.source == "tiingo"]  # stocks and funds
 STOCKS = [i.key for i in CATALOG if i.sector]
 # Part of the saved earnings file's name, so a changed list downloads at once.
 STOCKS_ID = f"{crc32(' '.join(STOCKS).encode()):08x}"
+CURVE = ["fred:DGS3MO", "fred:DGS1", "fred:DGS5"]  # only on the yield curve
 SOURCE_NAMES = {"fred": "FRED", "boe": "Bank of England", "ecb_fx": "ECB",
-                "bundesbank": "Bundesbank", "tiingo": "Tiingo",
+                "bundesbank": "Bundesbank", "ons": "ONS", "tiingo": "Tiingo",
                 "metals": "Alpha Vantage", "derived": "Calculated"}
 
 
 def has_stocks() -> bool:
     return config.DEMO or bool(config.TIINGO_API_KEY)
+
+
+def has_page(indicator: Indicator) -> bool:
+    """Stocks, funds and the main rates markets open a page of their own."""
+    return indicator.source == "tiingo" or indicator.group in ("yields", "inflation", "fx")
 
 
 def _shown() -> list[Indicator]:
@@ -116,7 +126,7 @@ def _needed(ids: list[str]) -> dict[str, tuple[str, str]]:
 
 
 def fred_codes() -> list[str]:
-    needed = _needed([i.id for i in CATALOG] + _CYCLICAL + _DEFENSIVE).values()
+    needed = _needed([i.id for i in CATALOG] + _CYCLICAL + _DEFENSIVE + CURVE).values()
     return sorted({key for source, key in needed if source == "fred"})
 
 
@@ -140,7 +150,8 @@ def _outlier(indicator: Indicator, points: Points) -> dict | None:
     because a rising market is often at its high.
     """
     # Central banks move policy rates in steps, and the funds already cover gold and silver.
-    if indicator.group == "policy" or indicator.source == "metals":
+    # A monthly figure has too short a history to judge.
+    if indicator.group == "policy" or indicator.source == "metals" or indicator.monthly:
         return None
     size = analytics.unusualness(points, indicator.change)
     if size is not None and abs(size) >= 2:
@@ -159,7 +170,7 @@ def _describe(indicator: Indicator, points: Points) -> dict:
         "id": indicator.id, "name": indicator.name, "group": indicator.group,
         "page": PAGE_OF[indicator.group], "sector": indicator.sector,
         "spot": indicator.spot, "per": indicator.per,
-        "detail": indicator.source == "tiingo",  # has a page of its own
+        "detail": has_page(indicator), "monthly": indicator.monthly,
        
         "unit": indicator.unit, "decimals": indicator.decimals, "change": indicator.change,
         "why": indicator.why, "source": SOURCE_NAMES[indicator.source], "key": indicator.key,
@@ -173,7 +184,7 @@ def _describe(indicator: Indicator, points: Points) -> dict:
     out.update(
         value=points[-1][1], as_of=as_of, late=late,
         size=_company_value(indicator, points[-1][1]),
-        changes=analytics.changes(points, indicator.change, indicator.unit),
+        changes=analytics.changes(points, indicator.change, indicator.unit, indicator.monthly),
         # A late number is not today's news, so it is not ranked.
         z=analytics.unusualness(points, indicator.change) if indicator.rank and not late else None,
         outlier=None if late else _outlier(indicator, points),

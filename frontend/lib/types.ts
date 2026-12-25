@@ -9,6 +9,8 @@ export type Indicator = {
   sector: string;
   /** Stocks and funds open a page of their own. */
   detail: boolean;
+  /** One figure a month, dated the first of that month. */
+  monthly: boolean;
   /** For a commodity fund, the id of the row with the price of the thing itself. */
   spot: string;
   /** For a spot price, what one unit is. */
@@ -154,4 +156,19 @@ export type Futures = {
     as_of: string | null;
   } | null;
   problem: string | null;
+};
+
+export type Rates = {
+  curve: { name: string; now: number; month: number | null; year: number | null }[];
+  curve_as_of: string | null;
+  banks: { name: string; rate: number; change: number | null; since: string | null }[];
+  inflation: {
+    name: string;
+    why: string;
+    now: number;
+    month: string;
+    before: number;
+    year: number | null;
+  }[];
+  problems: string[];
 };

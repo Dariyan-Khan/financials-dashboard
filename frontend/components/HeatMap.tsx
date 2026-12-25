@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState } from "react";
-import { formatChange, PERIODS } from "@/lib/format";
+import { formatChange, formatValue, PERIODS } from "@/lib/format";
 import { squarify, type Box } from "@/lib/treemap";
 import type { Indicator, Period } from "@/lib/types";
 
@@ -10,9 +10,15 @@ const LABEL = 18; // room for a sector's name
 /** The change, in percent, that gets the strongest colour. Longer periods move more. */
 const FULL: Record<Period, number> = { "1d": 3, "1w": 6, "1m": 12, ytd: 40 };
 
-function colour(change: number | null | undefined, period: Period) {
+/** The same for yields, in basis points, and for currencies, which move less than shares. */
+const FULL_BP: Record<Period, number> = { "1d": 10, "1w": 25, "1m": 40, ytd: 100 };
+const FULL_FX: Record<Period, number> = { "1d": 1, "1w": 2, "1m": 4, ytd: 12 };
+
+function colour(i: Indicator, period: Period) {
+  const change = i.changes[period];
   if (!change) return "var(--heat-flat)";
-  const strength = Math.min(1, Math.abs(change) / FULL[period]);
+  const full = i.change === "bp" ? FULL_BP : i.group === "fx" ? FULL_FX : FULL;
+  const strength = Math.min(1, Math.abs(change) / full[period]);
   // Start part of the way in, so that a small move still shows its direction.
   const share = Math.round(25 + strength * 75);
   return `color-mix(in srgb, var(${change > 0 ? "--heat-up" : "--heat-down"}) ${share}%, var(--heat-flat))`;
@@ -29,7 +35,7 @@ function Tile({ indicator: i, name, note, period, onSelect }: {
     <button
       type="button"
       className="tile-heat"
-      style={{ background: colour(i.changes[period], period) }}
+      style={{ background: colour(i, period) }}
       title={i.outlier ? `${i.name}: ${i.outlier.text}` : i.name}
       onClick={() => onSelect(i.id)}
     >
@@ -135,6 +141,48 @@ export function CommodityMap({ indicators, hasStocks, period, onSelect }: Props)
   );
 }
 
+/** Yields, expected inflation and currencies as tiles. */
+export function RatesMap({ indicators, period, onSelect }: Omit<Props, "hasStocks">) {
+  const groups = [
+    { name: "Government yields", ids: ["ust2", "ust10", "ust30", "gilt10", "bund10", "us2s10s"] },
+    { name: "Real yields and expected inflation", ids: ["real10", "be5", "be10", "fwd5"] },
+    { name: "Currencies and bonds", ids: ["dollar", "eurusd", "gbpusd", "usdjpy", "tlt"] },
+  ];
+  return (
+    <section className="wide" aria-labelledby="heat-heading">
+      <h2 id="heat-heading">Main rates</h2>
+      <p className="muted">
+        Green is up and red is down, over{" "}
+        {PERIODS.find((p) => p.id === period)?.label.toLowerCase()}. When a yield goes up, the bond
+        behind it has lost value. Tap one to open it.
+      </p>
+      {groups.map((g) => {
+        const rows = g.ids.flatMap((id) => indicators.find((i) => i.id === id) ?? []);
+        return (
+          <div key={g.name}>
+            <h3 className="heat-group">{g.name}</h3>
+            <div className={rows.length === 6 ? "heat-tiles rates three" : "heat-tiles rates"}>
+              {rows.map((i) => (
+                <Tile key={i.id} indicator={i} period={period} onSelect={onSelect}
+                  name={i.name.replace(/^(UK|German) 10-year (gilt|Bund)$/, "$1 10-year")
+                    .replace("US 10-year real yield", "10-year real")
+                    .replace(/^US (.*) breakeven$/, "$1 inflation").replace("US 5y5y", "5y5y")
+                    .replace("US 2s10s curve", "2s10s curve").replace("Broad dollar index", "Dollar")
+                    .replace("Long US Treasuries", "Long bonds")}
+                  note={i.value == null ? "" : formatValue(i, i.value)} />
+              ))}
+            </div>
+          </div>
+        );
+      })}
+      <p className="muted small">
+        Strongest colour at {FULL_BP[period]}bp for yields, {FULL_FX[period]}% for currencies and{" "}
+        {FULL[period]}% for bonds. A yellow dot means the latest move or level is unusual.
+      </p>
+    </section>
+  );
+}
+
 /** Sectors share out the block, then each sector's stocks share out its part. */
 function Treemap({ sectors, indicators, period, onSelect }: {
   sectors: Indicator[];
@@ -175,7 +223,7 @@ function Treemap({ sectors, indicators, period, onSelect }: {
                 key={i.id}
                 type="button"
                 className="tile-heat"
-                style={{ ...place(b), background: colour(i.changes[period], period), fontSize: font }}
+                style={{ ...place(b), background: colour(i, period), fontSize: font }}
                 title={i.outlier ? `${i.name}: ${i.outlier.text}` : i.name}
                 onClick={() => onSelect(i.id)}
               >

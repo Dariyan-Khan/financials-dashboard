@@ -1,5 +1,5 @@
 import { Fragment } from "react";
-import { formatChange, formatDay, formatValue, PERIODS } from "@/lib/format";
+import { formatChange, formatDay, formatMonth, formatValue, PERIODS } from "@/lib/format";
 import type { Group, Indicator, Period } from "@/lib/types";
 import { SeriesChart } from "./SeriesChart";
 import { Sparkline } from "./Sparkline";
@@ -34,7 +34,7 @@ export function IndicatorTable({ groups, indicators, period, open, onToggle }: {
                     {i.name}
                   </button>
                   <span className="muted small">
-                    {i.as_of ? formatDay(i.as_of) : "No data"}
+                    {!i.as_of ? "No data" : i.monthly ? formatMonth(i.as_of) : formatDay(i.as_of)}
                     {i.late && <em className="late">Late</em>}
                     {i.outlier && <em className="watch" title={i.outlier.text}>Unusual</em>}
                   </span>
