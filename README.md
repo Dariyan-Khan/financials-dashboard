@@ -6,7 +6,7 @@ A daily markets dashboard: what moved, how unusual each move was, what the moves
 - **What the moves say** applies fixed rules for the market regime, credit against equities, the volatility curve and the yield curve. The rules are in `backend/app/analytics.py`.
 - **Headlines** come from FT RSS feeds, matched to each page by keyword.
 
-There are five pages. **Digest** sums up the day. **Equities** is the most detailed, with seven sectors and their bellwether stocks, breadth, regions, volatility and credit as a cross-check. **Commodities**, **Rates & inflation** (which also holds currencies) and **Crypto** cover the rest. Every row opens a chart of up to three years. The pages and rows are listed in `backend/app/catalog.py`.
+There are five pages. **Digest** sums up the day. **Equities** is the most detailed, with a red and green heat map, seven sectors and their bellwether stocks, breadth, regions, volatility and credit as a cross-check. **Commodities**, **Rates & inflation** (which also holds currencies) and **Crypto** cover the rest. Every row opens a chart of up to three years. The pages and rows are listed in `backend/app/catalog.py`.
 
 ## Run it
 

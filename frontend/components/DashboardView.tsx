@@ -5,6 +5,7 @@ import { formatAge } from "@/lib/format";
 import type { Dashboard, News, Period } from "@/lib/types";
 import { CompanyView } from "./CompanyView";
 import { Glance } from "./Glance";
+import { HeatMap } from "./HeatMap";
 import { Headlines } from "./Headlines";
 import { IndicatorTable } from "./IndicatorTable";
 import { Movers } from "./Movers";
@@ -136,12 +137,15 @@ export function DashboardView() {
             {digest && <Outliers indicators={data.indicators} onSelect={show} />}
             {!digest && <PeriodPicker period={period} onChange={setPeriod} />}
             {page.id === "equities" && (
-              <SectorBars
-                indicators={data.indicators}
-                hasStocks={data.has_stocks}
-                period={period}
-                onSelect={show}
-              />
+              <>
+                <HeatMap
+                  indicators={data.indicators}
+                  hasStocks={data.has_stocks}
+                  period={period}
+                  onSelect={show}
+                />
+                <SectorBars indicators={data.indicators} period={period} onSelect={show} />
+              </>
             )}
             {digest && (
               <Movers indicators={shown} perPage={3} onSelect={show} />
