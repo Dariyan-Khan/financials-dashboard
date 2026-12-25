@@ -3,10 +3,30 @@
 import sys
 from datetime import date, timedelta
 
-from . import company, config, service
+from . import company, config, macro, service
 from .catalog import BY_ID, CATALOG
 from .sources import crypto, earnings, ft, futures, metals, options, prices, sec, stocks
 from .sources.http import SourceError
+
+
+def show_digest() -> None:
+    """What the Digest says on today's numbers, to check that the rules read sensibly."""
+    print("\nDigest today")
+    for theme in macro.overview()["themes"]:
+        print(f"  {theme['name']}: {theme['reading']}. {theme['why']}")
+        for row in theme["rows"]:
+            print(f"    {row['name']}: {row['now']} (was {row['before']} {row['ago']}), "
+                  f"dated {row['as_of']}")
+    data = service.dashboard()
+    for signal in data["signals"]:
+        print(f"  [{signal['level']}] {signal['title']}: {signal['detail']}")
+    for i in data["indicators"]:
+        flag = f" UNUSUAL {i['outlier']['text']}" if i["outlier"] else ""
+        late = " LATE" if i["late"] else ""
+        print(f"  {i['group']:12} {i['name']}: {i['value']} {i['as_of']}{late} "
+              f"{ {k: v and round(v, 1) for k, v in i['changes'].items()} }{flag}")
+    for n in service.news()["items"][:15]:
+        print(f"  headline {n['published'][:10]} {n['title']}")
 
 
 def main() -> int:
@@ -79,6 +99,7 @@ def main() -> int:
         except Exception as error:
             failed += 1
             print(f"FAIL  {'SEC ' + ticker:24} {type(error).__name__} {error}")
+    show_digest()
     print(f"\n{failed} failed" if failed else "\nEvery source works")
     return 1 if failed else 0
 
