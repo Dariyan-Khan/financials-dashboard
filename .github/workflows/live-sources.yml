@@ -7,7 +7,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          for u in https://www.sec.gov/files/company_tickers.json https://data.sec.gov/submissions/CIK0001045810.json; do
-            curl -s -o out -w "$u %{http_code}\n" -A "financials-dashboard https://github.com/Dariyan-Khan/financials-dashboard" "$u"
-            sed 's/<[^>]*>/ /g' out | tr -s ' \n' ' ' | cut -c1-900; echo; sleep 1
-          done
+          B="https://marketdata.theocc.com/volume-query?format=csv&volumeQueryType=O&reportType=D&accountType=ALL&productKind=OSTK&porc=BOTH"
+          q() { curl -s -m 60 -A "financials-dashboard/0.1 (https://github.com/Dariyan-Khan/financials-dashboard)" -o out -w "== $1 %{http_code} %{size_download} bytes %{time_total}s\n" "$2"; head -c 700 out; echo; wc -l out; tail -n 3 out; sleep 3; }
+          q nvda-recent "$B&symbolType=U&symbol=NVDA&reportDate=20261223"
+          q nvda-old "$B&symbolType=U&symbol=NVDA&reportDate=20251223"
+          q nvda-older "$B&symbolType=U&symbol=NVDA&reportDate=20240603"
+          q all "$B&symbolType=ALL&symbol=&reportDate=20261223"
+          q nvda-month "$(echo "$B" | sed s/reportType=D/reportType=M/)&symbolType=U&symbol=NVDA&reportDate=20261201"
