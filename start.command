@@ -2,17 +2,47 @@
 # Starts the dashboard and opens it. Run ./start.command, or double-click it on a Mac.
 #   --phone   also let phones on the same Wi-Fi open it (home networks only)
 #   --live    like --phone, and installs new versions from GitHub as they arrive
-#   --key     save your free Tiingo key, which turns on the bellwether stocks
+#   --key     save your free keys and email, which turn on stocks, filings and earnings dates
 cd "$(dirname "$0")" || exit 1
 
 if [ "$1" = "--key" ]; then
-  echo "Copy your key from https://www.tiingo.com/account/api/token"
-  read -rsp "Paste it here (nothing will show): " key; echo
-  [[ "$key" =~ ^[A-Za-z0-9]{20,}$ ]] || { echo "That does not look like a Tiingo key."; exit 1; }
+  saved() { sed -n "s/^$1=//p" backend/.env 2>/dev/null | tail -1; }
+  bad() { echo "$1 Nothing was saved."; exit 1; }
+  echo "Press Enter at any question to keep what is already saved, or to skip it."
+  echo
+  echo "1. Share prices. Copy your key from https://www.tiingo.com/account/api/token"
+  read -rsp "   Paste it here (nothing will show): " tiingo; echo
+  tiingo=${tiingo:-$(saved TIINGO_API_KEY)}
+  [ -z "$tiingo" ] || [[ "$tiingo" =~ ^[A-Za-z0-9]{20,}$ ]] || bad "That does not look like a Tiingo key."
+  echo
+  echo "2. Filings and earnings reports. The SEC needs a contact email, which is sent only to them."
+  read -rp "   Your email: " email
+  email=${email:-$(saved SEC_CONTACT)}
+  [ -z "$email" ] || [[ "$email" =~ ^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$ ]] \
+    || bad "That does not look like an email address."
+  echo
+  echo "3. Upcoming earnings dates. Get a free key from https://www.alphavantage.co/support/#api-key"
+  read -rsp "   Paste it here (nothing will show): " alpha; echo
+  alpha=${alpha:-$(saved ALPHA_VANTAGE_API_KEY)}
+  [ -z "$alpha" ] || [[ "$alpha" =~ ^[A-Za-z0-9]{8,}$ ]] || bad "That does not look like an Alpha Vantage key."
+  echo
+  echo "4. Gold, silver and oil futures. Get a free key from https://api-ninjas.com"
+  read -rsp "   Paste it here (nothing will show): " ninjas; echo
+  ninjas=${ninjas:-$(saved API_NINJAS_KEY)}
+  [ -z "$ninjas" ] || [[ "$ninjas" =~ ^[A-Za-z0-9+/=_-]{16,}$ ]] || bad "That does not look like an API Ninjas key."
+  echo
+  echo "5. Ask Claude, the chat on every page. Create a key at https://platform.claude.com/settings/keys"
+  echo "   Unlike the others, Anthropic charges for each question, usually a few US cents."
+  read -rsp "   Paste it here (nothing will show): " claude; echo
+  claude=${claude:-$(saved ANTHROPIC_API_KEY)}
+  [ -z "$claude" ] || [[ "$claude" =~ ^sk-ant-[A-Za-z0-9_-]{20,}$ ]] || bad "That does not look like a Claude API key."
   umask 077
-  { grep -v '^TIINGO_API_KEY=' backend/.env 2>/dev/null; echo "TIINGO_API_KEY=$key"; } >backend/.env.new \
-    && mv backend/.env.new backend/.env || { echo "The key could not be saved."; exit 1; }
-  echo "Saved. If the dashboard is running, stop it and start it again."
+  { grep -vE '^(TIINGO_API_KEY|SEC_CONTACT|ALPHA_VANTAGE_API_KEY|API_NINJAS_KEY|ANTHROPIC_API_KEY)=' backend/.env 2>/dev/null
+    echo "TIINGO_API_KEY=$tiingo"; echo "SEC_CONTACT=$email"; echo "ALPHA_VANTAGE_API_KEY=$alpha"
+    echo "API_NINJAS_KEY=$ninjas"; echo "ANTHROPIC_API_KEY=$claude"
+  } >backend/.env.new && mv backend/.env.new backend/.env \
+    || { echo "The answers could not be saved."; exit 1; }
+  echo; echo "Saved. If the dashboard is running, stop it and start it again."
   exit 0
 fi
 

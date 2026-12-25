@@ -6,7 +6,7 @@ A daily markets dashboard: what moved, how unusual each move was, what the moves
 - **What the moves say** applies fixed rules for the market regime, credit against equities, the volatility curve and the yield curve. The rules are in `backend/app/analytics.py`.
 - **Headlines** come from FT RSS feeds, matched to each page by keyword.
 
-There are five pages. **Digest** sums up the day. **Equities** is the most detailed, with seven sectors and their bellwether stocks, breadth, regions, volatility and credit as a cross-check. **Commodities**, **Rates & inflation** (which also holds currencies) and **Crypto** cover the rest. Every row opens a chart of up to three years. The pages and rows are listed in `backend/app/catalog.py`.
+There are five pages. **Digest** leads with the macro picture, then equities, then what is unusual and what is coming up. **Equities** is the most detailed, with a red and green heat map, seven sectors and their bellwether stocks, breadth, regions, volatility and credit as a cross-check. **Commodities** covers gold, silver, Brent, WTI, copper, natural gas and corn. **Rates & inflation** has yields, the US yield curve, inflation, central bank rates and currencies. **Crypto** covers Bitcoin, Ether and six other coins. Every row opens a chart of up to three years. The pages and rows are listed in `backend/app/catalog.py`.
 
 ## Run it
 
@@ -26,7 +26,7 @@ Make a free account at [tiingo.com](https://www.tiingo.com), then run:
 ./start.command --key
 ```
 
-It asks for your key and saves it in `backend/.env`, which git ignores. Restart the dashboard to see the stocks.
+It asks for your key, for an email address, which the SEC requires from automated tools before it sends filings, and for a free [Alpha Vantage](https://www.alphavantage.co/support/#api-key) key, which adds upcoming earnings dates. All are saved in `backend/.env`, which git ignores. Skip the email and the company pages leave out filings and earnings. Restart the dashboard to see the stocks.
 
 ### Follow new versions
 
@@ -63,20 +63,67 @@ Open http://localhost:3000. The first load downloads three years of history and 
 
 To run on invented numbers with no network, start the backend with `DEMO=1`. To check every live source, run `python -m app.check_sources` from `backend`.
 
+## What counts as unusual
+
+- **A daily move** at least twice a typical day for that market over the past year.
+- **A level** higher or lower than on 97.5% of days in the past year. This applies to yields, spreads, ratios, volatility and option volume. Prices are not judged on level, because a rising market is often at its high.
+
 ## Data
 
 | Source | Used for |
 |---|---|
-| FRED | Equity indices and sectors, volatility indices, Treasuries, inflation expectations, credit spreads, broad dollar, oil, gas, Bitcoin, Ether |
-| Tiingo (free key) | Bellwether stocks |
-| Bank of England | 10-year gilt, SONIA |
+| FRED | Equity indices and sectors, volatility indices, Treasuries, inflation expectations, US inflation, the Fed and ECB rates, credit spreads, US growth, jobs and financial conditions, broad dollar, oil, gas |
+| Tiingo (free key) | Bellwether stocks, index ETFs and commodity funds |
+| Alpha Vantage (free key) | Upcoming earnings dates, gold and silver spot prices |
+| API Ninjas (free key) | Latest gold, silver, Brent and WTI futures settlement, never saved |
+| OCC | Call and put volume, through its [address for scripts](https://www.theocc.com/market-data/market-data-reports/other-market-data-info/batch-processing/volume-query-batch-processing). Finished months are kept in `backend/.cache`, so do not delete it if you want more than two years |
+| SEC EDGAR (contact email) | Company filings and reported figures |
+| Bank of England | 10-year gilt, SONIA, Bank Rate |
+| ONS | UK inflation |
+| Coinbase | Coins |
+| Alternative.me | Crypto Fear & Greed index |
 | ECB | EUR/USD, GBP/USD, USD/JPY |
 | Bundesbank | 10-year Bund |
 | Financial Times RSS | Headlines |
 
 These are end-of-day numbers, not live prices. FRED is usually a day behind, and energy prices and the broad dollar can be up to a week. Each row shows its own date, and is marked "Late" when an expected update is missing.
 
-There is no free official source here for the gold price, copper, the MOVE index, CDX, iTraxx or swaps, so they are not included.
+There is no free official source here for the MOVE index, CDX, iTraxx or swaps, so they are not included.
+
+### Company pages
+
+Tap a stock to open its page:
+
+- **Share price**, with results, major filings, share splits and very large moves marked on it.
+- **Where its volatility comes from**: the market, its sector beyond the market, and the company itself. This is a two-factor regression over the past year, not MSCI's Barra model, which is licensed. A giant is part of its own sector index, which makes its company share look smaller than it is.
+- **Calls and puts** traded each day, and puts for each call, over the past year. These are volumes, not option prices.
+- **Important news**, only when there is some. A filing counts if the SEC treats the event as major, or if the shares also moved at least twice a typical day. An FT headline counts only if it names the company and the shares moved that much.
+- **Earnings**: reported figures against a year earlier, the share price reaction, and links to the report and announcement. Foreign companies file yearly rather than quarterly.
+
+### Calendar
+
+Upcoming results come from Alpha Vantage. They are expected dates, and companies can move them. Dates for the Fed, US inflation and jobs, the Bank of England and the ECB are typed into `backend/app/catalysts.py` from their official calendars, up to the end of 2027. Add the next year's each December.
+
+### Ask Claude
+
+Every page has an **Ask Claude** button. Claude sees the page you are on and the rest of the dashboard, and can search the web for the reason behind a move. It needs your own key from the [Claude Console](https://platform.claude.com/settings/keys), which `./start.command --key` asks for.
+
+- **It costs money**, unlike the other keys. Each question sends about 6,000 tokens of dashboard numbers. With the default model, Claude Sonnet 5.6, expect roughly 2 to 4 US cents a question, plus 1 cent for each web search.
+- **There is a limit** of 100 questions a day, set by `CHAT_DAILY_LIMIT` in `backend/.env`. It starts again if you restart the dashboard. For a firm limit, set one in the Claude Console.
+- **For a cheaper model**, set `CHAT_MODEL=claude-haiku-5-5`.
+- Your key stays in `backend/.env` and never reaches the browser. Your questions and the dashboard's numbers go to Anthropic. If you share the dashboard with `./share.command`, anyone with the password can ask questions on your key.
+
+### Macro picture
+
+The four readings come from fixed rules in `backend/app/macro.py`. The limits, such as VIX above 25 for "Stressed", are starting points to adjust.
+
+### Heat map
+
+Tiles are sized by company value: the latest price times the share counts in `backend/app/catalog.py`, which are worth updating once a year. Areas follow the square root of that value, so small companies stay readable.
+
+### Commodities and index ETFs
+
+Gold, silver, oil, copper, gas, corn and the main indices follow US-listed funds, because no free official source has them all daily. Gold and silver funds hold the metal. The oil, copper, gas and corn funds hold futures, so over months they can drift from the spot price. Each has the same page as a stock, without filings or earnings. Gold, silver, Brent and WTI pages also show the latest futures settlement, with a free [API Ninjas](https://api-ninjas.com) key. That plan is for evaluation and non-commercial use and does not allow its prices to be stored, so they are looked up each time and there is no history. Tiingo allows 50 requests an hour and the lists now use 48, so take one out before adding many more.
 
 ### Sectors
 

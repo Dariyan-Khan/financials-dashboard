@@ -7,6 +7,14 @@ export type Indicator = {
   page: string;
   /** For a bellwether stock, the id of its sector. */
   sector: string;
+  /** Stocks and funds open a page of their own. */
+  detail: boolean;
+  /** One figure a month, dated the first of that month. */
+  monthly: boolean;
+  /** For a commodity fund, the id of the row with the price of the thing itself. */
+  spot: string;
+  /** For a spot price, what one unit is. */
+  per: string;
   unit: string;
   decimals: number;
   change: "pct" | "bp" | "pts";
@@ -18,8 +26,12 @@ export type Indicator = {
   late: boolean;
   changes: Partial<Record<Period, number | null>>;
   z: number | null;
+  /** Why the latest number is unusual, if it is. */
+  outlier: { size: number; text: string } | null;
   range: { low: number; high: number; position: number } | null;
   spark: number[];
+  /** For a stock, roughly what the company is worth, in billions of dollars. */
+  size: number | null;
 };
 
 export type Signal = {
@@ -55,3 +67,136 @@ export type NewsItem = {
 
 export type News = { items: NewsItem[]; problem: string | null };
 export type Point = [date: string, value: number];
+
+export type Compared = {
+  name: string;
+  as_of: string;
+  value: number;
+  typical: number;
+  percentile: number;
+  unusual: boolean;
+  unit: string;
+  decimals: number;
+};
+export type CompanyEvent = {
+  date: string;
+  kind: "earnings" | "filing" | "split" | "move";
+  title: string;
+  detail: string;
+  url: string | null;
+};
+export type Report = {
+  period: string | null;
+  span: "quarter" | "year" | null;
+  form: string | null;
+  filed: string;
+  url: string | null;
+  takeaways: string[];
+  announcement: string | null;
+  reaction: string | null;
+};
+export type Company = {
+  sector_name: string;
+  events: CompanyEvent[];
+  compared: Compared[];
+  has_filings: boolean;
+  filings_since: string | null;
+  volatility: {
+    as_of: string;
+    total: number;
+    beta: number;
+    shares: { market: number; sector?: number; specific: number };
+    history: [date: string, total: number, specific: number][];
+  } | null;
+  news: { title: string; url: string | null; source: string; date: string; why: string }[];
+  earnings: Report[];
+  next_results: Catalyst | null;
+  problems: string[];
+};
+export type OptionVolume = {
+  days: [date: string, calls: number, puts: number][];
+  ratio: Point[];
+  compared: Compared[];
+  problem: string | null;
+};
+
+export type Catalyst = {
+  date: string;
+  kind: "market" | "earnings" | "commodity";
+  short: string;
+  title: string;
+  detail: string;
+  url: string | null;
+  /** The stock's id, for earnings. */
+  id: string | null;
+  /** The exact time, when there is one. */
+  at: string | null;
+};
+export type Calendar = {
+  start: string;
+  end: string;
+  events: Catalyst[];
+  page: string;
+  has_earnings: boolean;
+  missing_after: string | null;
+  problem: string | null;
+};
+
+export type Futures = {
+  has_key: boolean;
+  latest: {
+    price: number;
+    per: string;
+    change: number | null;
+    low: number | null;
+    high: number | null;
+    position: number | null;
+    contract: string | null;
+    month: string | null;
+    as_of: string | null;
+  } | null;
+  problem: string | null;
+};
+
+export type Rates = {
+  curve: { name: string; now: number; month: number | null; year: number | null }[];
+  curve_as_of: string | null;
+  banks: { name: string; rate: number; change: number | null; since: string | null }[];
+  inflation: {
+    name: string;
+    why: string;
+    now: number;
+    month: string;
+    before: number;
+    year: number | null;
+  }[];
+  problems: string[];
+};
+
+export type Macro = {
+  themes: {
+    name: string;
+    /** One or two words, such as "Steady" or "Cuts expected". */
+    reading: string;
+    watch: boolean;
+    why: string;
+    rows: {
+      name: string;
+      now: string;
+      before: string | null;
+      ago: string;
+      rising: boolean | null;
+      note: string;
+      id: string | null;
+      as_of: string;
+    }[];
+  }[];
+  problems: string[];
+};
+/** One line of an answer as it arrives. */
+export type ChatPart = {
+  text?: string;
+  status?: string;
+  error?: string;
+  sources?: { url: string; title: string }[];
+};

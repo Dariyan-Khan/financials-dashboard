@@ -3,11 +3,18 @@
 import { useCallback, useEffect, useState } from "react";
 import { formatAge } from "@/lib/format";
 import type { Dashboard, News, Period } from "@/lib/types";
+import { CatalystCalendar, ComingUp } from "./CatalystCalendar";
+import { Chat } from "./Chat";
+import { CompanyView } from "./CompanyView";
 import { Glance } from "./Glance";
+import { CommodityMap, CryptoMap, HeatMap, RatesMap } from "./HeatMap";
 import { Headlines } from "./Headlines";
 import { IndicatorTable } from "./IndicatorTable";
+import { MacroPicture } from "./MacroPicture";
 import { Movers } from "./Movers";
+import { Outliers } from "./Outliers";
 import { PeriodPicker } from "./PeriodPicker";
+import { RatesOverview } from "./RatesOverview";
 import { SectorBars } from "./SectorBars";
 import { Signals } from "./Signals";
 
@@ -53,7 +60,8 @@ export function DashboardView() {
     return () => window.removeEventListener("hashchange", read);
   }, []);
 
-  const page = data?.pages.find((p) => p.id === pageId) ?? data?.pages[0];
+  const company = data?.indicators.find((i) => i.detail && `company-${i.id}` === pageId);
+  const page = data?.pages.find((p) => p.id === (company?.page ?? pageId)) ?? data?.pages[0];
   const digest = page?.id === "digest";
   const shown = data?.indicators.filter((i) => digest || i.page === page?.id) ?? [];
   // The Digest leads with the overall regime, breadth and anything worth watching.
@@ -63,8 +71,14 @@ export function DashboardView() {
 
   /** Open one market's chart, on whichever page it lives. */
   const show = (id: string) => {
-    const target = data?.indicators.find((i) => i.id === id)?.page;
+    const market = data?.indicators.find((i) => i.id === id);
+    const target = market?.page;
     if (!target) return;
+    if (market.detail) {
+      window.location.hash = `company-${id}`;
+      window.scrollTo(0, 0);
+      return;
+    }
     setOpen(id);
     if (target !== pageId) {
       setPageId(target);
@@ -121,22 +135,60 @@ export function DashboardView() {
             ))}
           </nav>
 
-          <div className={busy ? "content refreshing" : "content"} key={page.id}>
-            {digest && <Glance indicators={data.indicators} onSelect={show} />}
+          {company && <CompanyView
+            key={company.id}
+            indicator={company}
+            spot={data.indicators.find((i) => i.id === company.spot)}
+          />}
+          {!company && <div className={busy ? "content refreshing" : "content"} key={page.id}>
+            {digest && (
+              <>
+                <MacroPicture onSelect={show} />
+                <Glance indicators={data.indicators} onSelect={show} />
+                <SectorBars indicators={data.indicators} period="1d" onSelect={show} />
+                <ComingUp onSelect={show} />
+                <Outliers indicators={data.indicators} onSelect={show} />
+              </>
+            )}
             {!digest && <PeriodPicker period={period} onChange={setPeriod} />}
             {page.id === "equities" && (
-              <SectorBars
-                indicators={data.indicators}
-                hasStocks={data.has_stocks}
-                period={period}
-                onSelect={show}
-              />
+              <>
+                <HeatMap
+                  indicators={data.indicators}
+                  hasStocks={data.has_stocks}
+                  period={period}
+                  onSelect={show}
+                />
+                <CatalystCalendar page="equities" onSelect={show} />
+                <SectorBars indicators={data.indicators} period={period} onSelect={show} />
+              </>
             )}
-            {digest && (
-              <Movers indicators={shown} perPage={3} onSelect={show} />
+            {page.id === "commodities" && (
+              <>
+                <CommodityMap
+                  indicators={data.indicators}
+                  hasStocks={data.has_stocks}
+                  period={period}
+                  onSelect={show}
+                />
+                <CatalystCalendar page="commodities" onSelect={show} />
+              </>
             )}
-            {page.id === "rates" && <Movers indicators={shown} onSelect={show} />}
-            {(digest || signals.length > 0) && <Signals signals={signals} />}
+            {page.id === "crypto" && (
+              <>
+                <CryptoMap indicators={data.indicators} period={period} onSelect={show} />
+                <CatalystCalendar page="crypto" onSelect={show} />
+              </>
+            )}
+            {page.id === "rates" && (
+              <>
+                <RatesMap indicators={data.indicators} period={period} onSelect={show} />
+                <RatesOverview />
+                <CatalystCalendar page="rates" onSelect={show} />
+                <Movers indicators={shown} onSelect={show} />
+              </>
+            )}
+            {signals.length > 0 && <Signals signals={signals} wide={digest} />}
             {page.id === "equities" && (
               <>
                 <Movers indicators={shown} onSelect={show} />
@@ -153,7 +205,10 @@ export function DashboardView() {
                   indicators={data.indicators}
                   period={period}
                   open={open}
-                  onToggle={(id) => setOpen((current) => (current === id ? null : id))}
+                  onToggle={(id) =>
+                    data.indicators.find((i) => i.id === id)?.detail
+                      ? show(id)
+                      : setOpen((current) => (current === id ? null : id))}
                 />
               </section>
             )}
@@ -170,8 +225,11 @@ export function DashboardView() {
                 <ul>{data.problems.map((p) => <li key={p}>{p}</li>)}</ul>
               </details>
             )}
-          </div>
+          </div>}
         </>
+      )}
+      {data && page && (
+        <Chat page={company ? pageId : page.id} name={company?.name ?? page.name} />
       )}
     </main>
   );

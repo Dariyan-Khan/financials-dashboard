@@ -62,7 +62,7 @@ def fetch_fred(series: str) -> dict[str, Points]:
 
 # --- Bank of England ----------------------------------------------------
 
-BOE_SERIES = ["IUDMNPY", "IUDSOIA"]
+BOE_SERIES = ["IUDMNPY", "IUDSOIA", "IUDBEDR"]
 
 
 def parse_boe(raw: bytes) -> dict[str, Points]:
@@ -137,3 +137,25 @@ def fetch_bundesbank() -> dict[str, Points]:
               "D.REN.EUR.A630.000000WT1010.A",
               {"format": "bbk_csv", "startPeriod": _start().isoformat()}, "The Bundesbank")
     return parse_bundesbank(raw)
+
+
+# --- Office for National Statistics -------------------------------------
+
+# Monthly rows look like "2026 NOV","3.6". Yearly and quarterly rows do not match.
+_ONS_ROW = re.compile(r'^"?(\d{4}) ([A-Z]{3})"?,"?(-?\d+(?:\.\d+)?)', re.M)
+
+
+def parse_ons(raw: bytes) -> dict[str, Points]:
+    rows = _ONS_ROW.findall(raw.decode("utf-8-sig", "replace"))
+    if not rows:
+        raise SourceError("The ONS sent something other than the expected table")
+    points = [(datetime.strptime(f"{year} {month}", "%Y %b").date().isoformat(), float(value))
+              for year, month, value in rows]
+    return {"D7G7": sorted(p for p in points if p[0] >= _start().isoformat())}
+
+
+def fetch_ons() -> dict[str, Points]:
+    """UK consumer price inflation, year on year."""
+    return parse_ons(get("https://www.ons.gov.uk/generator", {
+        "format": "csv", "uri": "/economy/inflationandpriceindices/timeseries/d7g7/mm23"},
+        "The ONS"))

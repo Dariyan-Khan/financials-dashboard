@@ -14,3 +14,5 @@ jobs:
       - run: python -m app.check_sources
         env:
           TIINGO_API_KEY: ${{ secrets.TIINGO_API_KEY }}  # optional
+          ALPHA_VANTAGE_API_KEY: ${{ secrets.ALPHA_VANTAGE_API_KEY }}  # optional
+          SEC_CONTACT: ${{ secrets.SEC_CONTACT }}  # optional

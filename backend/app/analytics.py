@@ -25,6 +25,13 @@ def blend(*series: Points, weights: tuple[float, ...]) -> Points:
     return out
 
 
+def year_on_year(points: Points) -> Points:
+    """Annual inflation from a monthly price index."""
+    index = dict(points)
+    return [(d, (v / before - 1) * 100) for d, v in points
+            if (before := index.get(f"{int(d[:4]) - 1}{d[4:]}"))]
+
+
 def move(now: float, before: float, change: str) -> float | None:
     if change == "pct":
         return (now / before - 1) * 100 if before else None
@@ -42,7 +49,8 @@ def value_on(points: Points, day: str) -> float | None:
     return points[index - 1][1] if index else None
 
 
-def changes(points: Points, change: str, unit: str) -> dict[str, float | None]:
+def changes(points: Points, change: str, unit: str,
+            monthly: bool = False) -> dict[str, float | None]:
     day, now = points[-1]
     latest = date.fromisoformat(day)
     before = {
@@ -51,6 +59,8 @@ def changes(points: Points, change: str, unit: str) -> dict[str, float | None]:
         "1m": value_on(points, (latest - timedelta(days=30)).isoformat()),
         "ytd": value_on(points, f"{latest.year - 1}-12-31"),
     }
+    if monthly:  # one figure a month, so there is no day or week to compare
+        before |= {"1d": None, "1w": None, "1m": before["1d"]}
     factor = scale(change, unit)
     out = {}
     for period, old in before.items():
@@ -74,11 +84,108 @@ def unusualness(points: Points, change: str) -> float | None:
     return moves[-1] / spread if spread > 1e-9 else None
 
 
-def realised_volatility(points: Points, days: int = 21) -> Points:
+RARE = 2.5  # percent of days at each end that count as unusual
+
+
+def standing(points: Points, days: int = 252) -> dict | None:
+    """Where the latest value sits among the year before it."""
+    past = [v for _, v in points[-days - 1:-1]]
+    if len(past) < 60:
+        return None
+    day, now = points[-1]
+    # Ties count half, so a value that never changes sits in the middle.
+    below = sum(v < now for v in past) + sum(v == now for v in past) / 2
+    percentile = below / len(past) * 100
+    return {"as_of": day, "value": now, "typical": statistics.median(past),
+            "percentile": percentile, "unusual": not RARE < percentile < 100 - RARE}
+
+
+def daily_moves(points: Points, change: str = "pct",
+                unit: str = "") -> dict[str, tuple[float, float | None]]:
+    """Each day's change, and its size against the year before that day."""
+    factor = scale(change, unit)
+    returns = [(b[0], m * factor) for a, b in zip(points, points[1:], strict=False)
+               if (m := move(b[1], a[1], change)) is not None]
+    out = {}
+    for n, (day, change) in enumerate(returns):
+        before = [r for _, r in returns[max(0, n - 252):n]]
+        spread = _deviation(before) if len(before) >= 60 else 0
+        out[day] = (change, change / spread if spread > 1e-9 else None)
+    return out
+
+
+def _deviation(values: list[float]) -> float:
+    mean = sum(values) / len(values)
+    return math.sqrt(sum((v - mean) ** 2 for v in values) / (len(values) - 1))
+
+
+def _split_variance(stock: list[float], market: list[float],
+                    sector: list[float]) -> dict[str, float]:
+    """Daily variance from the market, from the sector beyond it, and the rest.
+
+    The sector's own link to the market is removed first, so the three parts add
+    up to the whole.
+    """
+    def centred(values):
+        mean = sum(values) / len(values)
+        return [v - mean for v in values]
+
+    def slope(y, x):
+        size = sum(v * v for v in x)
+        return sum(a * b for a, b in zip(y, x, strict=True)) / size if size > 1e-18 else 0.0
+
+    s, m, c = centred(stock), centred(market), centred(sector)
+    link = slope(c, m)
+    extra = [a - link * b for a, b in zip(c, m, strict=True)]
+    beta, tilt = slope(s, m), slope(s, extra)
+    rest = [a - beta * b - tilt * e for a, b, e in zip(s, m, extra, strict=True)]
+    n = len(s) - 1
+    return {"beta": beta, "market": beta ** 2 * sum(v * v for v in m) / n,
+            "sector": tilt ** 2 * sum(v * v for v in extra) / n,
+            "specific": sum(v * v for v in rest) / n}
+
+
+def decompose(stock: Points, market: Points, sector: Points | None,
+              window: int = 63) -> dict | None:
+    """Where a stock's volatility comes from: a small stand-in for a Barra model.
+
+    Without a sector, for a fund or a commodity, only the market is separated out.
+    """
+    split_sector, sector = sector is not None, sector or market
+    values = [dict(s) for s in (stock, market, sector)]
+    days = sorted(set.intersection(*(set(v) for v in values)))
+    if len(days) < 253:
+        return None
+    returns = [[math.log(v[b] / v[a]) for a, b in zip(days, days[1:], strict=False)]
+               for v in values]
+    dates = days[1:]
+
+    def yearly(variance: float) -> float:
+        return math.sqrt(variance * 252) * 100
+
+    def parts(end: int, size: int) -> dict[str, float]:
+        return _split_variance(*(r[end - size:end] for r in returns))
+
+    year = parts(len(dates), 252)
+    total = year["market"] + year["sector"] + year["specific"]
+    if total < 1e-12:
+        return None
+    history = []
+    for end in range(window, len(dates) + 1):
+        p = parts(end, window)
+        history.append((dates[end - 1], yearly(p["market"] + p["sector"] + p["specific"]),
+                        yearly(p["specific"])))
+    return {"as_of": dates[-1], "total": yearly(total), "beta": year["beta"],
+            "shares": {k: year[k] / total * 100 for k in ("market", "sector", "specific")
+                       if split_sector or k != "sector"},
+            "history": history}
+
+
+def realised_volatility(points: Points, days: int = 21, year: int = 252) -> Points:
     """Annualised volatility of daily returns, in percent like VIX."""
     returns = [(b[0], math.log(b[1] / a[1])) for a, b in zip(points, points[1:], strict=False)]
     return [(returns[n][0],
-             statistics.stdev(r for _, r in returns[n - days + 1:n + 1]) * math.sqrt(252) * 100)
+             statistics.stdev(r for _, r in returns[n - days + 1:n + 1]) * math.sqrt(year) * 100)
             for n in range(days - 1, len(returns))]
 
 
