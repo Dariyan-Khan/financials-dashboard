@@ -6,7 +6,7 @@ from zlib import crc32
 
 from . import analytics, config, demo, store
 from .catalog import BY_ID, CATALOG, PAGE_OF, PAGES, SHARES_AS_OF, Indicator
-from .sources import ft, metals, prices, stocks
+from .sources import crypto, ft, metals, prices, stocks
 
 Points = analytics.Points
 
@@ -15,6 +15,7 @@ _SHARED = {  # one download that feeds several indicators
     "ecb_fx": prices.fetch_ecb_fx,
     "bundesbank": prices.fetch_bundesbank,
     "ons": prices.fetch_ons,
+    "mood": crypto.fetch_mood,
 }
 
 
@@ -53,9 +54,12 @@ TICKERS = [i.key for i in CATALOG if i.source == "tiingo"]  # stocks and funds
 STOCKS = [i.key for i in CATALOG if i.sector]
 # Part of the saved earnings file's name, so a changed list downloads at once.
 STOCKS_ID = f"{crc32(' '.join(STOCKS).encode()):08x}"
-CURVE = ["fred:DGS3MO", "fred:DGS1", "fred:DGS5"]  # only on the yield curve
+# Series without a row of their own: the yield curve, then the macro picture.
+CURVE = ["fred:DGS3MO", "fred:DGS1", "fred:DGS5"]
+MACRO = ["fred:GDPNOW", "fred:ICSA", "fred:UNRATE", "fred:PAYEMS", "fred:NFCI"]
 SOURCE_NAMES = {"fred": "FRED", "boe": "Bank of England", "ecb_fx": "ECB",
-                "bundesbank": "Bundesbank", "ons": "ONS", "tiingo": "Tiingo",
+                "bundesbank": "Bundesbank", "ons": "ONS",
+                "coinbase": "Coinbase", "mood": "Alternative.me", "tiingo": "Tiingo",
                 "metals": "Alpha Vantage", "derived": "Calculated"}
 
 
@@ -65,7 +69,8 @@ def has_stocks() -> bool:
 
 def has_page(indicator: Indicator) -> bool:
     """Stocks, funds and the main rates markets open a page of their own."""
-    return indicator.source == "tiingo" or indicator.group in ("yields", "inflation", "fx")
+    return indicator.source == "tiingo" or indicator.source == "coinbase" or \
+        indicator.group in ("yields", "inflation", "fx")
 
 
 def _shown() -> list[Indicator]:
@@ -83,6 +88,8 @@ def _download(source: str, key: str) -> tuple[Points, str | None]:
         ticker = key.removesuffix(" splits")
         data, problem = store.load(f"tiingo_{ticker}", lambda: stocks.fetch(ticker),
                                    stocks.CACHE_TTL)
+    elif source == "coinbase":
+        data, problem = store.load(f"coin_{key}", lambda: crypto.fetch_coin(key))
     elif source == "metals":
         data, problem = store.load(f"metal_{key}", lambda: metals.fetch(key), metals.CACHE_TTL)
     else:
@@ -106,6 +113,8 @@ def _company_value(indicator: Indicator, price: float) -> float | None:
     if not indicator.shares:
         return None
     value = indicator.shares * price
+    if indicator.source != "tiingo":
+        return value
     for day, factor in splits(indicator.key):
         if day > SHARES_AS_OF and is_split(factor):
             value *= factor
@@ -126,7 +135,7 @@ def _needed(ids: list[str]) -> dict[str, tuple[str, str]]:
 
 
 def fred_codes() -> list[str]:
-    needed = _needed([i.id for i in CATALOG] + _CYCLICAL + _DEFENSIVE + CURVE).values()
+    needed = _needed([i.id for i in CATALOG] + _CYCLICAL + _DEFENSIVE + CURVE + MACRO).values()
     return sorted({key for source, key in needed if source == "fred"})
 
 

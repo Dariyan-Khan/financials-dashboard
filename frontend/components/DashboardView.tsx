@@ -3,12 +3,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { formatAge } from "@/lib/format";
 import type { Dashboard, News, Period } from "@/lib/types";
-import { CatalystCalendar } from "./CatalystCalendar";
+import { CatalystCalendar, ComingUp } from "./CatalystCalendar";
+import { Chat } from "./Chat";
 import { CompanyView } from "./CompanyView";
 import { Glance } from "./Glance";
-import { CommodityMap, HeatMap, RatesMap } from "./HeatMap";
+import { CommodityMap, CryptoMap, HeatMap, RatesMap } from "./HeatMap";
 import { Headlines } from "./Headlines";
 import { IndicatorTable } from "./IndicatorTable";
+import { MacroPicture } from "./MacroPicture";
 import { Movers } from "./Movers";
 import { Outliers } from "./Outliers";
 import { PeriodPicker } from "./PeriodPicker";
@@ -139,8 +141,15 @@ export function DashboardView() {
             spot={data.indicators.find((i) => i.id === company.spot)}
           />}
           {!company && <div className={busy ? "content refreshing" : "content"} key={page.id}>
-            {digest && <Glance indicators={data.indicators} onSelect={show} />}
-            {digest && <Outliers indicators={data.indicators} onSelect={show} />}
+            {digest && (
+              <>
+                <MacroPicture onSelect={show} />
+                <Glance indicators={data.indicators} onSelect={show} />
+                <SectorBars indicators={data.indicators} period="1d" onSelect={show} />
+                <ComingUp onSelect={show} />
+                <Outliers indicators={data.indicators} onSelect={show} />
+              </>
+            )}
             {!digest && <PeriodPicker period={period} onChange={setPeriod} />}
             {page.id === "equities" && (
               <>
@@ -165,8 +174,11 @@ export function DashboardView() {
                 <CatalystCalendar page="commodities" onSelect={show} />
               </>
             )}
-            {digest && (
-              <Movers indicators={shown} perPage={3} onSelect={show} />
+            {page.id === "crypto" && (
+              <>
+                <CryptoMap indicators={data.indicators} period={period} onSelect={show} />
+                <CatalystCalendar page="crypto" onSelect={show} />
+              </>
             )}
             {page.id === "rates" && (
               <>
@@ -176,7 +188,7 @@ export function DashboardView() {
                 <Movers indicators={shown} onSelect={show} />
               </>
             )}
-            {(digest || signals.length > 0) && <Signals signals={signals} />}
+            {signals.length > 0 && <Signals signals={signals} wide={digest} />}
             {page.id === "equities" && (
               <>
                 <Movers indicators={shown} onSelect={show} />
@@ -215,6 +227,9 @@ export function DashboardView() {
             )}
           </div>}
         </>
+      )}
+      {data && page && (
+        <Chat page={company ? pageId : page.id} name={company?.name ?? page.name} />
       )}
     </main>
   );

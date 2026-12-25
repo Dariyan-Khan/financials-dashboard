@@ -125,6 +125,31 @@ def commodity_events(start: date, end: date) -> list[dict]:
     return [e for e in out if start.isoformat() <= e["date"] <= end.isoformat()]
 
 
+def _last_friday(year: int, month: int) -> date:
+    last = (date(year, month, 28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
+    return last - timedelta(days=(last.weekday() - 4) % 7)
+
+
+def crypto_events(start: date, end: date) -> list[dict]:
+    """The US events that move crypto, and the monthly options expiry on Deribit."""
+    out = [e for e in market_events(start, end) if e["short"] in _FOR_COMMODITIES]
+    for n in range((end.year - start.year) * 12 + end.month - start.month + 1):
+        year, month = divmod(start.year * 12 + start.month - 1 + n, 12)
+        day = _last_friday(year, month + 1)
+        out.append({"date": day.isoformat(), "kind": "commodity", "short": "Expiry", "url": None,
+                    "id": None, "at": datetime.combine(day, time(8), ZoneInfo("UTC")).isoformat(),
+                    "title": ("Quarterly" if (month + 1) % 3 == 0 else "Monthly")
+                    + " crypto options expiry",
+                    "detail": "On Deribit, the main exchange for them. Prices can swing then."})
+    return [e for e in out if start.isoformat() <= e["date"] <= end.isoformat()]
+
+
+def digest_events(start: date, end: date) -> list[dict]:
+    """The ones that matter most across every page."""
+    opec = [e for e in commodity_events(start, end) if e["short"] == "OPEC+"]
+    return rates_events(start, end) + opec
+
+
 def _reports() -> tuple[list[dict], str | None]:
     if config.DEMO:
         return demo.earnings_dates(service.STOCKS), None
@@ -151,11 +176,12 @@ def _earnings_event(row: dict) -> dict:
 def upcoming(page: str = "equities") -> dict:
     start = date.today()
     end = start + timedelta(days=DAYS)
-    stocks = page == "equities"
+    stocks = page in ("equities", "digest")
     rows, problem = _reports() if stocks else ([], None)
     scheduled = {"equities": market_events, "commodities": commodity_events,
-                 "rates": rates_events}[page]
-    last = _LAST_EURO if page == "rates" else LAST_ENTERED
+                 "rates": rates_events, "crypto": crypto_events,
+                 "digest": digest_events}[page]
+    last = _LAST_EURO if page in ("rates", "digest") else LAST_ENTERED
     events = scheduled(start, end) + [
         _earnings_event(r) for r in rows if start.isoformat() <= r["date"] <= end.isoformat()]
     return {"start": start.isoformat(), "end": end.isoformat(),

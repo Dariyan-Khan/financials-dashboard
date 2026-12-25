@@ -4,9 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { formatChange, formatDay, formatValue } from "@/lib/format";
 import type { Indicator } from "@/lib/types";
 
-const KEY = ["spx", "ndx", "small", "vix", "ust10", "dollar", "brent", "btc"];
+// Equities first. Rates, inflation and oil are in the macro picture above.
+const KEY = ["spx", "ndx", "small", "europe", "uk", "nky", "gld", "btc"];
 
-/** The handful of numbers that sum up the day. */
+/** The main markets, mostly equities, with an explanation of each. */
 export function Glance({ indicators, onSelect }: {
   indicators: Indicator[];
   onSelect: (id: string) => void;
@@ -37,7 +38,7 @@ export function Glance({ indicators, onSelect }: {
 
   return (
     <section className="wide" aria-labelledby="glance-heading">
-      <h2 id="glance-heading">At a glance</h2>
+      <h2 id="glance-heading">Markets at a glance</h2>
       <ul className="glance" ref={list}>
         {KEY.map((id) => indicators.find((i) => i.id === id)).map((i) => i && (
           <li

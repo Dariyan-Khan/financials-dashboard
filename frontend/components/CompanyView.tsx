@@ -23,7 +23,7 @@ export function useJson<T>(url: string | null) {
 }
 
 const BACK: Record<string, string> = {
-  commodities: "Commodities", rates: "Rates & inflation",
+  commodities: "Commodities", rates: "Rates & inflation", crypto: "Crypto",
 };
 
 const compact = (v: number) =>
@@ -51,7 +51,7 @@ export function CompanyView({ indicator: i, spot }: {
             </p>
           </div>
           <p className="price">
-            <b>{i.value == null ? "n/a" : `${traded ? "$" : ""}${formatValue(i, i.value)}`}</b>
+            <b>{i.value == null ? "n/a" : `${traded || i.source === "Coinbase" ? "$" : ""}${formatValue(i, i.value)}`}</b>
             {i.as_of && <span className="muted small">Close on {formatDay(i.as_of)}</span>}
           </p>
         </div>
@@ -107,7 +107,8 @@ export function CompanyView({ indicator: i, spot }: {
           <Comparison rows={body.compared} />
         </section>
       )}
-      {body && <Volatility company={body} fund={!i.sector} />}
+      {body && <Volatility company={body} fund={!i.sector}
+        extra={i.source === "Coinbase" ? "Bitcoin" : `${body.sector_name} sector`} />}
 
       {options.body && options.body.days.length > 1 && <Options volume={options.body} />}
       {traded && !options.body && !options.failed && (
@@ -201,13 +202,18 @@ function Comparison({ rows }: { rows: Compared[] }) {
   );
 }
 
-function Volatility({ company, fund }: { company: Company; fund: boolean }) {
+function Volatility({ company, fund, extra }: {
+  company: Company;
+  fund: boolean;
+  /** What the second part of the breakdown is. */
+  extra: string;
+}) {
   const v = company.volatility;
   if (!v) return null;
   const parts = [
     { id: "market", name: "US stock market", share: v.shares.market },
     ...(v.shares.sector == null ? []
-      : [{ id: "sector", name: `${company.sector_name} sector`, share: v.shares.sector }]),
+      : [{ id: "sector", name: extra, share: v.shares.sector }]),
     { id: "specific", name: fund ? "Its own moves" : "The company itself", share: v.shares.specific },
   ];
   return (
@@ -237,7 +243,7 @@ function Volatility({ company, fund }: { company: Company; fund: boolean }) {
         format={(n) => `${n.toFixed(0)}%`}
       />
       <p className="muted small">
-        Shares of variance over the past year, from a simple {fund ? "one" : "two"}-factor model rather than Barra.
+        Shares of variance over the past year, from a simple {v.shares.sector == null ? "one" : "two"}-factor model rather than Barra.
         The chart uses three-month windows.
       </p>
     </section>

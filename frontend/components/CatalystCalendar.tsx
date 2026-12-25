@@ -10,6 +10,7 @@ const SOON = 6;
 const INTRO = {
   equities: "Earnings and market events",
   commodities: "Oil and crop reports, and the US events that move gold",
+  crypto: "Options expiry, and the US events that move crypto",
   rates: "Central bank decisions, inflation and jobs",
 };
 const iso = (time: number) => new Date(time).toISOString().slice(0, 10);
@@ -36,7 +37,7 @@ function weekdays(month: string) {
 
 /** What is scheduled over the next three months, for equities or for commodities. */
 export function CatalystCalendar({ page, onSelect }: {
-  page: "equities" | "commodities" | "rates";
+  page: "equities" | "commodities" | "rates" | "crypto";
   onSelect: (id: string) => void;
 }) {
   const equities = page === "equities";
@@ -114,7 +115,7 @@ export function CatalystCalendar({ page, onSelect }: {
               <p className="key muted">
                 {equities
                   ? <span><i className="swatch earnings" /> Earnings</span>
-                  : <span><i className="swatch commodity" /> Commodities</span>}
+                  : <span><i className="swatch commodity" /> {page === "crypto" ? "Crypto" : "Commodities"}</span>}
                 <span><i className="swatch market" /> Whole market</span>
               </p>
             )}
@@ -144,6 +145,23 @@ export function CatalystCalendar({ page, onSelect }: {
         </p>
       )}
       {body?.problem && <p className="muted small">{body.problem}.</p>}
+    </section>
+  );
+}
+
+/** The next few things across every market, as a plain list. */
+export function ComingUp({ onSelect }: { onSelect: (id: string) => void }) {
+  const { body } = useJson<Calendar>("/api/calendar?page=digest");
+  if (!body || body.events.length === 0) return null;
+  return (
+    <section aria-labelledby="coming-heading">
+      <h2 id="coming-heading">Coming up</h2>
+      <p className="muted">Times are in your own time zone. The other pages have full calendars.</p>
+      <ul className="catalysts">
+        {body.events.slice(0, 7).map((e) => (
+          <Item key={e.date + e.title} event={e} onSelect={onSelect} dated />
+        ))}
+      </ul>
     </section>
   );
 }

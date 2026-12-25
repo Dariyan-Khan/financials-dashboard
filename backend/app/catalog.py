@@ -37,6 +37,8 @@ PAGES = [
     ]},
     {"id": "crypto", "name": "Crypto", "groups": [
         {"id": "coins", "name": "Coins"},
+        {"id": "mood", "name": "Mood and ratios"},
+        {"id": "cryptofunds", "name": "Bitcoin ETF"},
     ]},
 ]
 PAGE_OF = {g["id"]: p["id"] for p in PAGES for g in p["groups"]}
@@ -48,7 +50,7 @@ class Indicator:
     name: str
     group: str
     change: Change
-    source: str  # fred | boe | ecb_fx | bundesbank | ons | tiingo | metals | derived
+    source: str  # who publishes it: the names are in service.SOURCE_NAMES
     key: str  # the publisher's series code, or the formula for derived series
     why: str
     unit: str = ""  # shown after the value
@@ -61,7 +63,7 @@ class Indicator:
     monthly: bool = False  # one figure a month, dated the first of that month
     spot: str = ""  # for a commodity fund, the id of the row with the price itself
     per: str = ""  # for a spot price, what one unit is
-    shares: float = 0  # for a bellwether stock, billions of shares: sizes the heat map
+    shares: float = 0  # billions of shares, or of coins: sizes the heat map
 
 
 # When the share counts below were looked up. Later share splits are allowed for,
@@ -74,6 +76,12 @@ def _fund(ticker: str, name: str, group: str, why: str, spot: str = "") -> Indic
     # Index ETFs would repeat the indices in "What moved most". Commodities would not.
     return Indicator(ticker.lower(), name, group, "pct", "tiingo", ticker, why,
                      rank=group == "commodities", spot=spot)
+
+
+def _coin(ticker: str, name: str, decimals: int, supply: float, why: str) -> Indicator:
+    # The supply, in billions of coins, sizes the tiles.
+    return Indicator(ticker.lower(), name, "coins", "pct", "coinbase", ticker, why, "", decimals,
+                     shares=supply)
 
 
 def _stock(ticker: str, name: str, sector: str, shares: float, why: str) -> Indicator:
@@ -118,6 +126,8 @@ CATALOG: list[Indicator] = [
           "of a bushel."),
     _fund("TLT", "Long US Treasuries", "bonds", "Tracked by the TLT fund, which holds US "
           "government bonds of 20 years or more. It falls when long yields rise."),
+    _fund("IBIT", "Bitcoin ETF", "cryptofunds", "The IBIT fund, which holds Bitcoin. Its options "
+          "show how traders are positioned."),
     # Equities
     Indicator("spx", "S&P 500", "indices", "pct", "fred", "SP500",
               "About 500 of the largest US companies, weighted by size. This is what most people "
@@ -323,13 +333,20 @@ CATALOG: list[Indicator] = [
               "Shares, not metal: they usually move with gold, but by more."),
     Indicator("gvz", "Gold volatility", "metals", "pts", "fred", "GVZCLS",
               "GVZ: the VIX of gold. It says how nervous the gold market is, not which way."),
-    Indicator("btc", "Bitcoin", "coins", "pct", "fred", "CBBTCUSD",
-              "The largest cryptocurrency, in dollars. It often rises and falls with investors' "
-              "appetite for risk.", "", 0),
-    Indicator("eth", "Ether", "coins", "pct", "fred", "CBETHUSD",
-              "Coinbase price in dollars.", "", 0),
-    Indicator("ethbtc", "Ether / Bitcoin", "coins", "pct", "derived", "eth / btc",
+    _coin("BTC", "Bitcoin", 0, 0.02013, "The largest cryptocurrency. It often rises and falls "
+          "with investors' appetite for risk."),
+    _coin("ETH", "Ether", 0, 0.12233, "The coin of Ethereum, the network most crypto apps run on."),
+    _coin("SOL", "Solana", 2, 0.5965, "A faster, cheaper rival to Ethereum."),
+    _coin("XRP", "XRP", 4, 63.75, "Built for moving money between banks and countries."),
+    _coin("BNB", "BNB", 0, 0.1315, "Tied to Binance, the largest crypto exchange."),
+    _coin("DOGE", "Dogecoin", 4, 157, "Began as a joke. A read on how speculative the mood is."),
+    _coin("ADA", "Cardano", 4, 36.9, "Another rival to Ethereum."),
+    _coin("LINK", "Chainlink", 2, 0.778, "Feeds real-world data, such as prices, to crypto apps."),
+    Indicator("ethbtc", "Ether / Bitcoin", "mood", "pct", "derived", "eth / btc",
               "Rising usually means crypto investors are taking more risk.", "", 4, rank=False),
+    Indicator("fng", "Fear & Greed index", "mood", "pts", "mood", "FNG",
+              "The mood among crypto investors, from 0 (extreme fear) to 100 (extreme greed). "
+              "Made by Alternative.me.", "", 0, rank=False),
 ]
 
 BY_ID = {i.id: i for i in CATALOG}

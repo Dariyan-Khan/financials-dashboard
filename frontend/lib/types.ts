@@ -172,3 +172,31 @@ export type Rates = {
   }[];
   problems: string[];
 };
+
+export type Macro = {
+  themes: {
+    name: string;
+    /** One or two words, such as "Steady" or "Cuts expected". */
+    reading: string;
+    watch: boolean;
+    why: string;
+    rows: {
+      name: string;
+      now: string;
+      before: string | null;
+      ago: string;
+      rising: boolean | null;
+      note: string;
+      id: string | null;
+      as_of: string;
+    }[];
+  }[];
+  problems: string[];
+};
+/** One line of an answer as it arrives. */
+export type ChatPart = {
+  text?: string;
+  status?: string;
+  error?: string;
+  sources?: { url: string; title: string }[];
+};

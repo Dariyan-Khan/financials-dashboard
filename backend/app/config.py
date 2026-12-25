@@ -23,6 +23,9 @@ DEMO = os.getenv("DEMO", "0") == "1"
 CACHE_TTL = int(os.getenv("CACHE_TTL", "3600"))
 CACHE_DIR = Path(os.getenv("CACHE_DIR", str(ROOT / ".cache")))
 FT_MYFT_RSS_URL = os.getenv("FT_MYFT_RSS_URL", "")
+ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
+CHAT_MODEL = os.getenv("CHAT_MODEL") or "claude-sonnet-5-6"
+CHAT_DAILY_LIMIT = int(os.getenv("CHAT_DAILY_LIMIT") or "100")
 ALPHA_VANTAGE_API_KEY = os.getenv("ALPHA_VANTAGE_API_KEY", "")
 API_NINJAS_KEY = os.getenv("API_NINJAS_KEY", "")
 TIINGO_API_KEY = os.getenv("TIINGO_API_KEY", "")

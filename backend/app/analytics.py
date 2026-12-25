@@ -181,11 +181,11 @@ def decompose(stock: Points, market: Points, sector: Points | None,
             "history": history}
 
 
-def realised_volatility(points: Points, days: int = 21) -> Points:
+def realised_volatility(points: Points, days: int = 21, year: int = 252) -> Points:
     """Annualised volatility of daily returns, in percent like VIX."""
     returns = [(b[0], math.log(b[1] / a[1])) for a, b in zip(points, points[1:], strict=False)]
     return [(returns[n][0],
-             statistics.stdev(r for _, r in returns[n - days + 1:n + 1]) * math.sqrt(252) * 100)
+             statistics.stdev(r for _, r in returns[n - days + 1:n + 1]) * math.sqrt(year) * 100)
             for n in range(days - 1, len(returns))]
 
 

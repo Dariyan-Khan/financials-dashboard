@@ -30,10 +30,16 @@ if [ "$1" = "--key" ]; then
   read -rsp "   Paste it here (nothing will show): " ninjas; echo
   ninjas=${ninjas:-$(saved API_NINJAS_KEY)}
   [ -z "$ninjas" ] || [[ "$ninjas" =~ ^[A-Za-z0-9+/=_-]{16,}$ ]] || bad "That does not look like an API Ninjas key."
+  echo
+  echo "5. Ask Claude, the chat on every page. Create a key at https://platform.claude.com/settings/keys"
+  echo "   Unlike the others, Anthropic charges for each question, usually a few US cents."
+  read -rsp "   Paste it here (nothing will show): " claude; echo
+  claude=${claude:-$(saved ANTHROPIC_API_KEY)}
+  [ -z "$claude" ] || [[ "$claude" =~ ^sk-ant-[A-Za-z0-9_-]{20,}$ ]] || bad "That does not look like a Claude API key."
   umask 077
-  { grep -vE '^(TIINGO_API_KEY|SEC_CONTACT|ALPHA_VANTAGE_API_KEY|API_NINJAS_KEY)=' backend/.env 2>/dev/null
+  { grep -vE '^(TIINGO_API_KEY|SEC_CONTACT|ALPHA_VANTAGE_API_KEY|API_NINJAS_KEY|ANTHROPIC_API_KEY)=' backend/.env 2>/dev/null
     echo "TIINGO_API_KEY=$tiingo"; echo "SEC_CONTACT=$email"; echo "ALPHA_VANTAGE_API_KEY=$alpha"
-    echo "API_NINJAS_KEY=$ninjas"
+    echo "API_NINJAS_KEY=$ninjas"; echo "ANTHROPIC_API_KEY=$claude"
   } >backend/.env.new && mv backend/.env.new backend/.env \
     || { echo "The answers could not be saved."; exit 1; }
   echo; echo "Saved. If the dashboard is running, stop it and start it again."

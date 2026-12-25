@@ -12,12 +12,13 @@ const FULL: Record<Period, number> = { "1d": 3, "1w": 6, "1m": 12, ytd: 40 };
 
 /** The same for yields, in basis points, and for currencies, which move less than shares. */
 const FULL_BP: Record<Period, number> = { "1d": 10, "1w": 25, "1m": 40, ytd: 100 };
+const FULL_COIN: Record<Period, number> = { "1d": 6, "1w": 15, "1m": 30, ytd: 80 };
 const FULL_FX: Record<Period, number> = { "1d": 1, "1w": 2, "1m": 4, ytd: 12 };
 
 function colour(i: Indicator, period: Period) {
   const change = i.changes[period];
   if (!change) return "var(--heat-flat)";
-  const full = i.change === "bp" ? FULL_BP : i.group === "fx" ? FULL_FX : FULL;
+  const full = i.change === "bp" ? FULL_BP : i.group === "coins" ? FULL_COIN : i.group === "fx" ? FULL_FX : FULL;
   const strength = Math.min(1, Math.abs(change) / full[period]);
   // Start part of the way in, so that a small move still shows its direction.
   const share = Math.round(25 + strength * 75);
@@ -47,11 +48,11 @@ function Tile({ indicator: i, name, note, period, onSelect }: {
   );
 }
 
-function Key({ period }: { period: Period }) {
+function Key({ period, full = FULL }: { period: Period; full?: Record<Period, number> }) {
   return (
     <p className="heat-key muted small">
-      <span>{`\u2212${FULL[period]}% or more`}</span><i aria-hidden="true" />
-      <span>{`+${FULL[period]}% or more`}</span>
+      <span>{`\u2212${full[period]}% or more`}</span><i aria-hidden="true" />
+      <span>{`+${full[period]}% or more`}</span>
     </p>
   );
 }
@@ -141,6 +142,55 @@ export function CommodityMap({ indicators, hasStocks, period, onSelect }: Props)
   );
 }
 
+const MOOD = ["extreme fear", "fear", "neutral", "greed", "extreme greed"];
+const mood = (v: number) => MOOD[v < 25 ? 0 : v < 45 ? 1 : v < 56 ? 2 : v < 76 ? 3 : 4];
+
+/** Coins as one block, sized by value, and the mood among crypto investors. */
+export function CryptoMap({ indicators, period, onSelect }: Omit<Props, "hasStocks">) {
+  const coins = indicators.filter((i) => i.group === "coins");
+  const fng = indicators.find((i) => i.id === "fng");
+  const fund = indicators.find((i) => i.group === "cryptofunds");
+  const before = fng?.value != null && fng.changes["1m"] != null ? fng.value - fng.changes["1m"] : null;
+  return (
+    <>
+      <section className="wide" aria-labelledby="heat-heading">
+        <h2 id="heat-heading">Coins</h2>
+        <Intro period={period} />
+        <Treemap sectors={[]} indicators={coins} period={period} short onSelect={onSelect} />
+        <Key period={period} full={FULL_COIN} />
+        <p className="muted small">
+          Bigger tiles are bigger coins, though the gaps are narrowed: Bitcoin is worth over 100
+          times Chainlink. Coins trade every day, and a day here ends at midnight UTC.
+        </p>
+      </section>
+      <section className="wide" aria-labelledby="mood-heading">
+        <h2 id="mood-heading">Mood</h2>
+        <ul className="compared">
+          {fng?.value != null && (
+            <li>
+              <span>Fear &amp; Greed index</span>
+              <b>{fng.value}, {mood(fng.value)}</b>
+              <span className="muted small">
+                From 0 to 100.{before != null && ` It was ${Math.round(before)}, ${mood(before)}, a month ago.`}{" "}
+                Source: <a href="https://alternative.me/crypto/fear-and-greed-index/" target="_blank" rel="noreferrer">Alternative.me</a>
+              </span>
+            </li>
+          )}
+          {fund && (
+            <li>
+              <button type="button" className="link" onClick={() => onSelect(fund.id)}>
+                Calls and puts on the Bitcoin ETF
+              </button>
+              <b>{formatChange(fund, fund.changes[period])}</b>
+              <span className="muted small">Shows how traders are positioned, through the IBIT fund.</span>
+            </li>
+          )}
+        </ul>
+      </section>
+    </>
+  );
+}
+
 /** Yields, expected inflation and currencies as tiles. */
 export function RatesMap({ indicators, period, onSelect }: Omit<Props, "hasStocks">) {
   const groups = [
@@ -184,9 +234,11 @@ export function RatesMap({ indicators, period, onSelect }: Omit<Props, "hasStock
 }
 
 /** Sectors share out the block, then each sector's stocks share out its part. */
-function Treemap({ sectors, indicators, period, onSelect }: {
+function Treemap({ sectors, indicators, period, short = false, onSelect }: {
+  /** The groups, or none to share the whole block between the indicators. */
   sectors: Indicator[];
   indicators: Indicator[];
+  short?: boolean;
   period: Period;
   onSelect: (id: string) => void;
 }) {
@@ -198,7 +250,8 @@ function Treemap({ sectors, indicators, period, onSelect }: {
     observer.observe(box.current);
     return () => observer.disconnect();
   }, []);
-  const height = width < 520 ? width * 1.45 : Math.min(620, width * 0.62);
+  const height = width < 520 ? width * (short ? 0.95 : 1.45)
+    : Math.min(short ? 340 : 620, width * 0.62);
   // Square roots: Nvidia is worth about 50 times FedEx, too wide a gap to draw to scale.
   const area = (i: Indicator) => Math.sqrt(i.size ?? 50);
   const groups = sectors
@@ -206,33 +259,35 @@ function Treemap({ sectors, indicators, period, onSelect }: {
     .filter((g) => g.stocks.length > 0);
   const place = (b: Box) => ({ left: b.x, top: b.y, width: b.w, height: b.h });
 
+  const tiles = (stocks: Indicator[], inside: Box) =>
+    squarify(stocks, area, inside).map(({ item: i, box: b }) => {
+      const font = Math.max(10, Math.min(22, b.w / 4.6, b.h / 3));
+      return (
+        <button
+          key={i.id}
+          type="button"
+          className="tile-heat"
+          style={{ ...place(b), background: colour(i, period), fontSize: font }}
+          title={i.outlier ? `${i.name}: ${i.outlier.text}` : i.name}
+          onClick={() => onSelect(i.id)}
+        >
+          <b>{i.key}</b>
+          <span>{formatChange(i, i.changes[period])}</span>
+          {i.outlier && <i className="alert" role="img" aria-label="Unusual" />}
+        </button>
+      );
+    });
+
   return (
     <div ref={box} className="treemap" style={{ height }}>
+      {width > 0 && sectors.length === 0 && tiles(indicators, { x: 0, y: 0, w: width, h: height })}
       {width > 0 && squarify(groups, (g) => g.stocks.reduce((sum, i) => sum + area(i), 0),
         { x: 0, y: 0, w: width, h: height }).map(({ item: { s, stocks }, box: outer }) => (
         <div key={s.id} role="group" aria-label={`${s.name} ${formatChange(s, s.changes[period])}`}>
           <p className="treemap-label" style={{ ...place(outer), height: LABEL }}>
             <b>{s.name}</b> {formatChange(s, s.changes[period])}
           </p>
-          {squarify(stocks, area, {
-            x: outer.x, y: outer.y + LABEL, w: outer.w, h: outer.h - LABEL,
-          }).map(({ item: i, box: b }) => {
-            const font = Math.max(10, Math.min(22, b.w / 4.6, b.h / 3));
-            return (
-              <button
-                key={i.id}
-                type="button"
-                className="tile-heat"
-                style={{ ...place(b), background: colour(i, period), fontSize: font }}
-                title={i.outlier ? `${i.name}: ${i.outlier.text}` : i.name}
-                onClick={() => onSelect(i.id)}
-              >
-                <b>{i.key}</b>
-                <span>{formatChange(i, i.changes[period])}</span>
-                {i.outlier && <i className="alert" role="img" aria-label="Unusual" />}
-              </button>
-            );
-          })}
+          {tiles(stocks, { x: outer.x, y: outer.y + LABEL, w: outer.w, h: outer.h - LABEL })}
         </div>
       ))}
     </div>

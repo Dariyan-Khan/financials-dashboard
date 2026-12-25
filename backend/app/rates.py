@@ -70,7 +70,8 @@ def _moved(indicator: Indicator, move: tuple[float, float | None]) -> str:
     return f"{text}, {abs(z):.1f} times a typical day." if z is not None else f"{text}."
 
 
-def _events(indicator: Indicator, banks: dict[str, Points], moves: dict) -> list[dict]:
+def _decisions(banks: dict[str, Points], prices: dict[str, float]) -> list[dict]:
+    """Central bank rate changes, on the first day this market traded after each."""
     out = []
     for id_, points in banks.items():
         rates = dict(points)
@@ -78,12 +79,17 @@ def _events(indicator: Indicator, banks: dict[str, Points], moves: dict) -> list
         for day, step in _steps(points):
             # A change can take effect on a day this market was closed.
             traded = next((d for n in range(5) if (d := (
-                date.fromisoformat(day) + timedelta(days=n)).isoformat()) in moves), None)
+                date.fromisoformat(day) + timedelta(days=n)).isoformat()) in prices), None)
             if traded:
                 out.append({"date": traded, "kind": "filing", "url": None,
                             "title": f"{short} {'raised' if step > 0 else 'cut'} rates by "
                                      f"{abs(step):.2f} points, to {rates[day]:.2f}%",
                             "detail": "The day it took effect."})
+    return out
+
+
+def _big_days(indicator: Indicator, moves: dict) -> list[dict]:
+    out = []
     huge = [d for d, (_, z) in moves.items() if z is not None and abs(z) >= HUGE]
     for day in sorted(huge, key=lambda d: -abs(moves[d][1]))[:6]:
         change, z = moves[day]
@@ -91,11 +97,11 @@ def _events(indicator: Indicator, banks: dict[str, Points], moves: dict) -> list
                     "title": f"{'Rose' if change > 0 else 'Fell'} {_size(indicator, change)} "
                              "in a day",
                     "detail": f"{abs(z):.1f} times a typical day."})
-    return sorted(out, key=lambda e: e["date"])
+    return out
 
 
-def _news(indicator: Indicator, moves: dict) -> list[dict]:
-    named = re.compile(rf"(?<!\w)(?:{_HEADLINES.get(indicator.id, _US)})(?!\w)")
+def _news(names: str, indicator: Indicator, moves: dict) -> list[dict]:
+    named = re.compile(rf"(?<!\w)(?:{names})(?!\w)")
     start = (date.today() - timedelta(days=NEWS_DAYS)).isoformat()
     out = []
     for story in service.news()["items"]:
@@ -108,11 +114,9 @@ def _news(indicator: Indicator, moves: dict) -> list[dict]:
     return sorted(out, key=lambda n: n["date"], reverse=True)
 
 
-def page(id_: str) -> dict:
-    indicator = BY_ID[id_]
-    follows = _FOLLOWS.get(id_, ["fedtarget"])
-    series, problems = service.load([id_, *follows])
-    points = series[id_]
+def build_page(indicator: Indicator, kind: str, points: Points, known: list[dict],
+               names: str, problems: list[str], days_a_year: int = 252) -> dict:
+    """A page for a market without filings or options. `known` holds dated events."""
     moves = analytics.daily_moves(points, indicator.change, indicator.unit)
     unit = "%" if indicator.change == "pct" else "bp"
     compared = [compare("Size of the latest daily move", [(d, abs(c)) for d, (c, _) in
@@ -120,13 +124,23 @@ def page(id_: str) -> dict:
     if compared[0] and compared[0]["percentile"] < 50:
         compared[0]["unusual"] = False
     compared.append(
-        compare("Volatility over the past month", analytics.realised_volatility(points), "%", 1)
+        compare("Volatility over the past month",
+                analytics.realised_volatility(points, year=days_a_year), "%", 1)
         if indicator.change == "pct" else
         compare("Level", points, indicator.unit, indicator.decimals))
     return {
-        "generated_at": datetime.now(UTC).isoformat(), "sector_name": GROUPS[indicator.group],
-        "events": _events(indicator, {b: series[b] for b in follows}, moves),
+        "generated_at": datetime.now(UTC).isoformat(), "sector_name": kind,
+        "events": sorted(known + _big_days(indicator, moves), key=lambda e: e["date"]),
         "compared": [c for c in compared if c], "has_filings": True, "filings_since": None,
-        "volatility": None, "news": _news(indicator, moves), "earnings": [],
+        "volatility": None, "news": _news(names, indicator, moves), "earnings": [],
         "next_results": None, "problems": problems,
     }
+
+
+def page(id_: str) -> dict:
+    indicator = BY_ID[id_]
+    follows = _FOLLOWS.get(id_, ["fedtarget"])
+    series, problems = service.load([id_, *follows])
+    return build_page(indicator, GROUPS[indicator.group], series[id_],
+                      _decisions({b: series[b] for b in follows}, dict(series[id_])),
+                      _HEADLINES.get(id_, _US), problems)

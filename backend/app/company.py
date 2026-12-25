@@ -35,7 +35,7 @@ _ALSO_KNOWN = {"googl": "Alphabet|Google", "tmus": "T-Mobile", "ge": "GE Aerospa
                "spy": "S&P 500|Wall Street", "qqq": "Nasdaq", "dia": "Dow Jones",
                "gld": "[Gg]old|[Bb]ullion", "slv": "[Ss]ilver", "cper": "[Cc]opper",
                "bno": "[Oo]il|[Cc]rude|Brent|Opec|OPEC", "uso": "[Oo]il|[Cc]rude|Opec|OPEC",
-               "tlt": "[Tt]reasur(?:y|ies)|US bonds?",
+               "ibit": "[Bb]itcoin|[Cc]rypto", "tlt": "[Tt]reasur(?:y|ies)|US bonds?",
                "ung": "[Nn]atural gas|[Gg]as prices", "corn": "[Cc]orn|[Mm]aize",
                "gs": "Goldman Sachs|Goldman", "asml": "ASML", "lly": "Eli Lilly|Lilly"}
 
@@ -244,7 +244,8 @@ def page(id_: str) -> dict:
     return {
         "generated_at": datetime.now(UTC).isoformat(),
         "sector_name": BY_ID[indicator.sector].name if indicator.sector else
-        {"commodities": "Commodity fund", "bonds": "Bond ETF"}.get(
+        {"commodities": "Commodity fund", "bonds": "Bond ETF",
+         "cryptofunds": "Bitcoin fund"}.get(
             indicator.group, "Index ETF"),
         "events": events,
         "compared": [c for c in compared if c],

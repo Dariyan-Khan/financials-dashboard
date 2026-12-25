@@ -30,13 +30,36 @@ _SHAPE = {
     "BNO": (32, 0.019), "USO": (75, 0.02), "CPER": (35, 0.014), "UNG": (12, 0.035),
     "CORN": (19, 0.013), "GOLD": (4350, 0.01), "SILVER": (60, 0.02), "TLT": (88, 0.008),
     "DGS30": (4.8, .009), "DGS5": (4.0, .012), "DGS1": (3.8, .006), "DGS3MO": (3.8, .003),
+    "BTC": (52000, .025), "ETH": (1700, .032), "SOL": (70, .04), "XRP": (.85, .035),
+    "BNB": (450, .025), "DOGE": (.055, .045), "ADA": (.17, .04), "LINK": (8.2, .04),
+    "IBIT": (30, .026), "ICSA": (225000, .02),
     "NASDAQNETR": (7000, .0095), "NASDAQXNDX": (22000, .0095),
 }
 
 
 # Central bank rates move in steps, and price indices once a month.
 _STEPS = {"DFEDTARU": (5.5, 7), "IUDBEDR": (5.25, 6), "ECBDFR": (4.0, 8)}
+_COINS = {"BTC", "ETH", "SOL", "XRP", "BNB", "DOGE", "ADA", "LINK"}
 _MONTHLY = {"CPIAUCSL": .0026, "CPILFESL": .0025, "PCEPILFE": .0022}
+
+
+# Figures that hover around a level: (level, spread, days between them, decimals).
+_LEVELS = {"FNG": (42, 14, 1, 0), "GDPNOW": (2.1, .5, 91, 1), "UNRATE": (4.4, .1, 30, 1),
+           "NFCI": (-.45, .06, 7, 2), "PAYEMS": (159000, 0, 30, 0)}
+
+
+def _levels(key: str) -> list[tuple[str, float]]:
+    level, spread, gap, decimals = _LEVELS[key]
+    rng, out, now = random.Random(key), [], 0.0
+    for n in range(1095 // gap, 0, -1):
+        now = now * .85 + rng.gauss(0, spread * .5)
+        value = level + now
+        if key == "PAYEMS":  # a total that grows, unlike the others
+            value = level + 90 * (1095 // gap - n) + rng.gauss(0, 30)
+        if key == "FNG":
+            value = min(95, max(5, value))
+        out.append(((date.today() - timedelta(days=n * gap)).isoformat(), round(value, decimals)))
+    return out
 
 
 def _slow(key: str) -> list[tuple[str, float]]:
@@ -60,13 +83,15 @@ def _slow(key: str) -> list[tuple[str, float]]:
 def series(key: str) -> list[tuple[str, float]]:
     if key in _STEPS or key in _MONTHLY or key == "D7G7":
         return _slow(key)
+    if key in _LEVELS:
+        return _levels(key)
     level, daily = _SHAPE.get(key, (1500, .01))
     rng = random.Random(key)
     day, end, drift, out = date.today() - timedelta(days=1095), date.today(), 0.0, []
     while day < end:
-        if day.weekday() < 5:
+        if day.weekday() < 5 or key in _COINS:  # coins trade at weekends
             drift = drift * .995 + rng.gauss(0, daily)
-            out.append((day.isoformat(), round(level * math.exp(drift), 4)))
+            out.append((day.isoformat(), round(level * math.exp(drift), 6)))
         day += timedelta(days=1)
     return out
 

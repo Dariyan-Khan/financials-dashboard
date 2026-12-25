@@ -6,7 +6,7 @@ A daily markets dashboard: what moved, how unusual each move was, what the moves
 - **What the moves say** applies fixed rules for the market regime, credit against equities, the volatility curve and the yield curve. The rules are in `backend/app/analytics.py`.
 - **Headlines** come from FT RSS feeds, matched to each page by keyword.
 
-There are five pages. **Digest** sums up the day. **Equities** is the most detailed, with a red and green heat map, seven sectors and their bellwether stocks, breadth, regions, volatility and credit as a cross-check. **Commodities** covers gold, silver, Brent, WTI, copper, natural gas and corn. **Rates & inflation** has yields, the US yield curve, inflation, central bank rates and currencies. **Crypto** covers Bitcoin and Ether. Every row opens a chart of up to three years. The pages and rows are listed in `backend/app/catalog.py`.
+There are five pages. **Digest** leads with the macro picture, then equities, then what is unusual and what is coming up. **Equities** is the most detailed, with a red and green heat map, seven sectors and their bellwether stocks, breadth, regions, volatility and credit as a cross-check. **Commodities** covers gold, silver, Brent, WTI, copper, natural gas and corn. **Rates & inflation** has yields, the US yield curve, inflation, central bank rates and currencies. **Crypto** covers Bitcoin, Ether and six other coins. Every row opens a chart of up to three years. The pages and rows are listed in `backend/app/catalog.py`.
 
 ## Run it
 
@@ -72,7 +72,7 @@ To run on invented numbers with no network, start the backend with `DEMO=1`. To 
 
 | Source | Used for |
 |---|---|
-| FRED | Equity indices and sectors, volatility indices, Treasuries, inflation expectations, US inflation, the Fed and ECB rates, credit spreads, broad dollar, oil, gas, Bitcoin, Ether |
+| FRED | Equity indices and sectors, volatility indices, Treasuries, inflation expectations, US inflation, the Fed and ECB rates, credit spreads, US growth, jobs and financial conditions, broad dollar, oil, gas |
 | Tiingo (free key) | Bellwether stocks, index ETFs and commodity funds |
 | Alpha Vantage (free key) | Upcoming earnings dates, gold and silver spot prices |
 | API Ninjas (free key) | Latest gold, silver, Brent and WTI futures settlement, never saved |
@@ -80,6 +80,8 @@ To run on invented numbers with no network, start the backend with `DEMO=1`. To 
 | SEC EDGAR (contact email) | Company filings and reported figures |
 | Bank of England | 10-year gilt, SONIA, Bank Rate |
 | ONS | UK inflation |
+| Coinbase | Coins |
+| Alternative.me | Crypto Fear & Greed index |
 | ECB | EUR/USD, GBP/USD, USD/JPY |
 | Bundesbank | 10-year Bund |
 | Financial Times RSS | Headlines |
@@ -102,13 +104,26 @@ Tap a stock to open its page:
 
 Upcoming results come from Alpha Vantage. They are expected dates, and companies can move them. Dates for the Fed, US inflation and jobs, the Bank of England and the ECB are typed into `backend/app/catalysts.py` from their official calendars, up to the end of 2027. Add the next year's each December.
 
+### Ask Claude
+
+Every page has an **Ask Claude** button. Claude sees the page you are on and the rest of the dashboard, and can search the web for the reason behind a move. It needs your own key from the [Claude Console](https://platform.claude.com/settings/keys), which `./start.command --key` asks for.
+
+- **It costs money**, unlike the other keys. Each question sends about 6,000 tokens of dashboard numbers. With the default model, Claude Sonnet 5.6, expect roughly 2 to 4 US cents a question, plus 1 cent for each web search.
+- **There is a limit** of 100 questions a day, set by `CHAT_DAILY_LIMIT` in `backend/.env`. It starts again if you restart the dashboard. For a firm limit, set one in the Claude Console.
+- **For a cheaper model**, set `CHAT_MODEL=claude-haiku-5-5`.
+- Your key stays in `backend/.env` and never reaches the browser. Your questions and the dashboard's numbers go to Anthropic. If you share the dashboard with `./share.command`, anyone with the password can ask questions on your key.
+
+### Macro picture
+
+The four readings come from fixed rules in `backend/app/macro.py`. The limits, such as VIX above 25 for "Stressed", are starting points to adjust.
+
 ### Heat map
 
 Tiles are sized by company value: the latest price times the share counts in `backend/app/catalog.py`, which are worth updating once a year. Areas follow the square root of that value, so small companies stay readable.
 
 ### Commodities and index ETFs
 
-Gold, silver, oil, copper, gas, corn and the main indices follow US-listed funds, because no free official source has them all daily. Gold and silver funds hold the metal. The oil, copper, gas and corn funds hold futures, so over months they can drift from the spot price. Each has the same page as a stock, without filings or earnings. Gold, silver, Brent and WTI pages also show the latest futures settlement, with a free [API Ninjas](https://api-ninjas.com) key. That plan is for evaluation and non-commercial use and does not allow its prices to be stored, so they are looked up each time and there is no history. Tiingo allows 50 requests an hour and the lists now use 47, so take one out before adding many more.
+Gold, silver, oil, copper, gas, corn and the main indices follow US-listed funds, because no free official source has them all daily. Gold and silver funds hold the metal. The oil, copper, gas and corn funds hold futures, so over months they can drift from the spot price. Each has the same page as a stock, without filings or earnings. Gold, silver, Brent and WTI pages also show the latest futures settlement, with a free [API Ninjas](https://api-ninjas.com) key. That plan is for evaluation and non-commercial use and does not allow its prices to be stored, so they are looked up each time and there is no history. Tiingo allows 50 requests an hour and the lists now use 48, so take one out before adding many more.
 
 ### Sectors
 

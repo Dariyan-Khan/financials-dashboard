@@ -1,9 +1,9 @@
 import { formatDay } from "@/lib/format";
 import type { Signal } from "@/lib/types";
 
-export function Signals({ signals }: { signals: Signal[] }) {
+export function Signals({ signals, wide = false }: { signals: Signal[]; wide?: boolean }) {
   return (
-    <section aria-labelledby="signals-heading">
+    <section className={wide ? "wide" : undefined} aria-labelledby="signals-heading">
       <h2 id="signals-heading">What the moves say</h2>
       <p className="muted">Fixed rules applied to the numbers, not a forecast.</p>
       {signals.length === 0 && <p className="empty">Not enough data to apply the rules yet.</p>}

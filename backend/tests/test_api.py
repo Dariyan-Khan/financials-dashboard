@@ -37,6 +37,7 @@ def test_page_survives_every_source_failing(monkeypatch):
     def broken(*_):
         raise SourceError("The source did not answer")
     monkeypatch.setattr(service.prices, "fetch_fred", broken)
+    monkeypatch.setattr(service.crypto, "fetch_coin", broken)
     monkeypatch.setattr(service, "_SHARED", dict.fromkeys(service._SHARED, broken))
     monkeypatch.setattr(service.ft, "fetch_news", broken)
     body = client.get("/api/dashboard").json()
@@ -99,7 +100,7 @@ def test_stocks_are_left_out_without_a_key(monkeypatch):
     body = client.get("/api/dashboard").json()
     assert body["has_stocks"] is False
     assert not any(i["sector"] for i in body["indicators"])
-    assert {i["page"] for i in body["indicators"] if i["detail"]} == {"rates"}
+    assert {i["page"] for i in body["indicators"] if i["detail"]} == {"rates", "crypto"}
     assert body["problems"] == []
 
 

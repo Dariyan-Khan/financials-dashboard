@@ -4,8 +4,8 @@ import sys
 from datetime import date, timedelta
 
 from . import company, config, service
-from .catalog import BY_ID
-from .sources import earnings, ft, futures, metals, options, prices, sec, stocks
+from .catalog import BY_ID, CATALOG
+from .sources import crypto, earnings, ft, futures, metals, options, prices, sec, stocks
 from .sources.http import SourceError
 
 
@@ -13,7 +13,10 @@ def main() -> int:
     jobs = {f"FRED {code}": (lambda k=code: prices.fetch_fred(k))
             for code in service.fred_codes()}
     jobs |= {"Bank of England": prices.fetch_boe, "ECB exchange rates": prices.fetch_ecb_fx,
-             "Bundesbank": prices.fetch_bundesbank, "ONS": prices.fetch_ons}
+             "Bundesbank": prices.fetch_bundesbank, "ONS": prices.fetch_ons,
+             "Fear & Greed": crypto.fetch_mood}
+    jobs |= {f"Coinbase {i.key}": (lambda k=i.key: crypto.fetch_coin(k))
+             for i in CATALOG if i.source == "coinbase"}
     def option_days(ticker: str):
         month = date.today().replace(day=1)
         month = (month - timedelta(days=1)).replace(day=1)  # the last full month
