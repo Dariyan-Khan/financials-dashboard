@@ -40,3 +40,60 @@ def news() -> list[dict]:
                 ("market swings", "volatility")])]
 
 
+
+
+# Invented companies: (ticker, name, price, daily move, [(day index, shares bought or sold)])
+_STOCKS = [
+    ("DMOA_US_EQ", "Demo Software", 120.0, .016, [(5, 14), (40, 6)]),
+    ("DMOB_US_EQ", "Demo Chips", 85.0, .024, [(12, 20), (55, -8)]),
+    ("DMOCl_EQ", "Demo World Fund", 96.0, .007, [(3, 25)]),
+    ("DMOD_US_EQ", "Demo Energy", 42.0, .015, [(18, 30), (62, -30)]),
+    ("DMOE_US_EQ", "Demo Retail", 61.0, .018, [(30, 18), (70, -18)]),
+]
+
+
+def portfolio() -> tuple[dict, list[dict], list, dict]:
+    """(account, fills newest first, daily values, prices by ticker), all adding up."""
+    days, day = [], date.today()
+    while len(days) < 90:
+        if day.weekday() < 5:
+            days.append(day.isoformat())
+        day -= timedelta(days=1)
+    days.reverse()
+    cash, realised, positions, fills = 10_000.0, 0.0, [], []
+    values, history = [cash] * len(days), {}
+    for ticker, name, price, daily, trades in _STOCKS:
+        rng, path = random.Random(ticker), []
+        for _ in days:
+            price *= math.exp(rng.gauss(0.0006, daily))
+            path.append(round(price, 2))
+        history[ticker] = list(zip(days, path, strict=True))
+        held, cost, spent, done = 0, 0.0, 0.0, dict(trades)
+        for n, close in enumerate(path):
+            if shares := done.get(n):
+                profit = None
+                if shares < 0:
+                    profit = round(-shares * (close - cost / held), 2)
+                    cost += cost / held * shares
+                    realised += profit
+                else:
+                    cost += shares * close
+                held += shares
+                spent += shares * close
+                fills.append({
+                    "id": len(fills) + 1, "at": f"{days[n]}T15:00:00Z", "ticker": ticker,
+                    "name": name, "currency": "GBP", "quantity": abs(shares), "price": close,
+                    "side": "BUY" if shares > 0 else "SELL", "profit": profit, "fees": 0.0})
+            values[n] += held * close - spent
+        cash -= spent
+        if held:
+            positions.append({
+                "ticker": ticker, "name": name, "currency": "GBP", "quantity": held,
+                "average": cost / held, "price": path[-1], "value": held * path[-1],
+                "cost": cost, "profit": held * path[-1] - cost, "fx": None})
+    invested = sum(p["value"] for p in positions)
+    account = {"id": 0, "currency": "GBP", "total": cash + invested, "cash": cash,
+               "invested": invested, "unrealised": sum(p["profit"] for p in positions),
+               "realised": realised, "positions": positions}
+    fills.sort(key=lambda f: f["at"], reverse=True)
+    return account, fills, list(zip(days, values, strict=True)), history

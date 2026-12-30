@@ -47,3 +47,66 @@ export type NewsItem = {
 
 export type News = { items: NewsItem[]; problem: string | null };
 export type Point = [date: string, value: number];
+
+export type Holding = {
+  ticker: string;
+  name: string;
+  currency: string;
+  quantity: number;
+  average: number;
+  price: number;
+  value: number;
+  cost: number;
+  profit: number;
+  fx: number | null;
+  profit_pct: number | null;
+  weight: number | null;
+};
+
+export type Fill = {
+  id: number;
+  at: string;
+  ticker: string;
+  name: string;
+  currency: string;
+  side: "BUY" | "SELL";
+  quantity: number;
+  price: number;
+  profit: number | null;
+  fees: number;
+};
+
+type Since = { day: string; change: number; pct: number | null } | null;
+
+export type Account = {
+  currency: string;
+  total: number;
+  cash: number;
+  invested: number;
+  unrealised: number;
+  realised: number;
+  holdings: Holding[];
+  values: Point[];
+  since_last: Since;
+  since_start: Since;
+  drawdown: number | null;
+  volatility: number | null;
+  against: { from: string; to: string; portfolio: number; index: number } | null;
+  trades: {
+    closed: number;
+    win_rate: number | null;
+    average_win: number | null;
+    average_loss: number | null;
+    profit_factor: number | null;
+    fees: number;
+  };
+  fills: Fill[];
+};
+
+export type Portfolio = {
+  demo: boolean;
+  configured: boolean;
+  generated_at: string;
+  problems: string[];
+  account: Account | null;
+};

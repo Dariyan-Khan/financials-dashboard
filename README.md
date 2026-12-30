@@ -9,7 +9,7 @@ A daily markets dashboard: what moved, how unusual each move was, what the moves
 
 ## Run it
 
-You need Python 3.12 or later and Node 22 or later. No API keys are needed.
+You need Python 3.12 or later and Node 22 or later. No API keys are needed for the Markets page.
 
 ```bash
 # Terminal 1
@@ -28,6 +28,19 @@ Open http://localhost:3000. The first load downloads three years of history and 
 
 To run on invented numbers with no network, start the backend with `DEMO=1`. To check every live source, run `python -m app.check_sources` from `backend`.
 
+## Portfolio page
+
+Shows your Trading 212 **practice** account: value over time, holdings with price graphs, trades and statistics. It only reads. There is no code to place orders, and the address is fixed to the practice server.
+
+1. In Trading 212, switch to Practice, then make a key under Settings, API. Allow only account data, portfolio, order history and metadata.
+2. Copy `backend/.env.example` to `backend/.env`, and set `T212_API_KEY` and `T212_API_SECRET`.
+3. Optional: get a free key from [Alpha Vantage](https://www.alphavantage.co/support/#api-key) and set `ALPHAVANTAGE_API_KEY`. It adds the last 100 trading days to the price graphs of US, London and German listings. The free limit is 25 requests a day, and each holding you open uses one or two.
+4. Restart the backend.
+
+Trading 212 does not share past account values, so the backend saves one each weekday in `backend/.data` while it runs. Returns, drawdown and volatility count from the first saved day. If you reset the practice balance, delete that folder, or the reset will look like a gain or loss.
+
+The app has no login. Anyone who can open the dashboard can see this page, so put a password on any tunnel you use to reach it from outside, such as ngrok's basic auth.
+
 ## Data
 
 | Source | Used for |
@@ -36,6 +49,8 @@ To run on invented numbers with no network, start the backend with `DEMO=1`. To 
 | Bank of England | 10-year gilt, SONIA |
 | ECB | EUR/USD, GBP/USD, USD/JPY, euro area AAA 10-year yield |
 | Financial Times RSS | Headlines |
+| Trading 212 (practice) | Your account, holdings and trades |
+| Alpha Vantage | Past prices of your holdings |
 
 These are end-of-day numbers, not live prices. FRED is usually a day behind, and Brent and the broad dollar about a week. Each row shows its own date, and is marked "Late" when an expected update is missing.
 

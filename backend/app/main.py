@@ -1,11 +1,21 @@
+from contextlib import asynccontextmanager
 from typing import Annotated
 
 from fastapi import FastAPI, HTTPException, Query
 
-from . import config, service
+from . import config, portfolio, service
 from .catalog import BY_ID
 
-app = FastAPI(title="Markets dashboard API")
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    stop = portfolio.start_recording()
+    yield
+    if stop:
+        stop.set()
+
+
+app = FastAPI(title="Markets dashboard API", lifespan=lifespan)
 
 
 @app.get("/api/health")
@@ -28,3 +38,16 @@ def series(id_: str, days: Annotated[int, Query(ge=7, le=config.HISTORY_DAYS)] =
     if id_ not in BY_ID:
         raise HTTPException(404, "No such indicator")
     return service.history(id_, days)
+
+
+@app.get("/api/portfolio")
+def portfolio_overview() -> dict:
+    return portfolio.overview()
+
+
+@app.get("/api/portfolio/prices/{ticker}")
+def portfolio_prices(ticker: str) -> dict:
+    found = portfolio.prices(ticker)
+    if found is None:
+        raise HTTPException(404, "Not a stock you hold or have traded")
+    return found
