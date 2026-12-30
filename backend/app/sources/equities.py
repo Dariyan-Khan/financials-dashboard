@@ -1,4 +1,6 @@
-"""Daily closing prices for single stocks, from Alpha Vantage.
+"""Daily closing prices for London and German shares, from Alpha Vantage.
+
+US shares come from Tiingo when there is a key for it, which goes back further.
 
 A free key allows 25 requests a day, and gives the last 100 trading days.
 """
@@ -9,6 +11,7 @@ import re
 
 from .. import config
 from .http import SourceError, get
+from .metals import wait_turn
 
 Points = list[tuple[str, float]]
 
@@ -37,9 +40,10 @@ def parse(raw: bytes) -> Points:
 
 
 def fetch(name: str) -> Points:
+    wait_turn()
     return parse(get("https://www.alphavantage.co/query", {
         "function": "TIME_SERIES_DAILY", "symbol": name, "outputsize": "compact",
-        "datatype": "csv", "apikey": config.ALPHAVANTAGE_API_KEY}, "Alpha Vantage"))
+        "datatype": "csv", "apikey": config.ALPHA_VANTAGE_API_KEY}, "Alpha Vantage"))
 
 
 def align(points: Points, price: float) -> Points:

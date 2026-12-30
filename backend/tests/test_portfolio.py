@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 
 from app import config, demo, portfolio, store
 from app.main import app
-from app.sources import equities, trading212
+from app.sources import equities, stocks, trading212
 from app.sources.http import SourceError
 
 client = TestClient(app)
@@ -37,7 +37,8 @@ def clean(monkeypatch, tmp_path):
     monkeypatch.setattr(config, "DEMO", False)
     monkeypatch.setattr(config, "T212_API_KEY", "k")
     monkeypatch.setattr(config, "T212_API_SECRET", "s")
-    monkeypatch.setattr(config, "ALPHAVANTAGE_API_KEY", "")
+    monkeypatch.setattr(config, "ALPHA_VANTAGE_API_KEY", "")
+    monkeypatch.setattr(config, "TIINGO_API_KEY", "")
     monkeypatch.setattr(portfolio.service, "history", lambda *_: {"points": []})
     store._failed.clear()
 
@@ -71,14 +72,23 @@ def test_prices_mark_trades_and_refuse_other_tickers(monkeypatch):
 
 def test_past_prices_beat_saved_ones(monkeypatch):
     serve(monkeypatch)
-    monkeypatch.setattr(config, "ALPHAVANTAGE_API_KEY", "x")
+    monkeypatch.setattr(config, "TIINGO_API_KEY", "x")
     monkeypatch.setattr(trading212, "fetch_symbols", lambda: {})
-    monkeypatch.setattr(equities, "fetch", lambda _: [("2026-12-01", 100), ("2026-12-02", 108)])
+    monkeypatch.setattr(stocks, "fetch", lambda t: {
+        t: [("2026-12-01", 100), ("2026-12-02", 108)]})
     account = trading212.parse_account(SUMMARY, [POSITION])
     portfolio.record(account, date(2026, 12, 2))
     portfolio.record(account, date(2026, 12, 3))
     points = client.get("/api/portfolio/prices/AAPL_US_EQ").json()["points"]
     assert points[:3] == [["2026-12-01", 100], ["2026-12-02", 108], ["2026-12-03", 110]]
+
+
+def test_london_prices_come_from_alpha_vantage(monkeypatch):
+    monkeypatch.setattr(config, "ALPHA_VANTAGE_API_KEY", "x")
+    monkeypatch.setattr(config, "TIINGO_API_KEY", "x")
+    monkeypatch.setattr(trading212, "fetch_symbols", lambda: {})
+    monkeypatch.setattr(equities, "fetch", lambda name: [("2026-12-01", len(name))])
+    assert portfolio._past_prices("VODl_EQ", 7) == ([("2026-12-01", 7)], None)
 
 
 def test_bad_key_is_explained_and_nothing_is_recorded(monkeypatch):

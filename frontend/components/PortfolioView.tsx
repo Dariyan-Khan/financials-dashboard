@@ -1,10 +1,10 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
-import { formatAge, formatDay, formatMoney, formatPercent, formatPrice } from "@/lib/format";
+import { formatDay, formatMoney, formatPercent, formatPrice } from "@/lib/format";
 import type { Account, Portfolio } from "@/lib/types";
 import { HoldingChart } from "./HoldingChart";
-import { LineChart } from "./LineChart";
+import { ValueChart } from "./ValueChart";
 import { lastDays, RangePicker } from "./RangePicker";
 
 const tone = (value: number | null | undefined) =>
@@ -12,7 +12,8 @@ const tone = (value: number | null | undefined) =>
 
 const shares = (n: number) => n.toLocaleString("en-GB", { maximumFractionDigits: 4 });
 
-export function PortfolioView() {
+/** The Portfolio tab. It reads the account again whenever the dashboard reloads. */
+export function PortfolioView({ version }: { version: string }) {
   const [data, setData] = useState<Portfolio | null>(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(true);
@@ -33,33 +34,14 @@ export function PortfolioView() {
 
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, version]);
 
   return (
-    <main>
-      <header className="top">
-        <div>
-          <h1>Portfolio</h1>
-          <p className="muted">
-            Trading 212 practice account
-            {data?.account && `, loaded ${formatAge(data.generated_at)}`}
-          </p>
-        </div>
-        <button type="button" className="button" onClick={load} disabled={busy}>
-          {busy ? "Loading" : "Reload"}
-        </button>
-      </header>
-
-      {data?.demo && (
-        <p className="notice" role="status">
-          <strong>Demo data.</strong> These companies, prices and trades are invented. Set DEMO=0
-          in backend/.env to use your practice account.
-        </p>
-      )}
+    <>
       {failed && (
         <p className="notice" role="alert">
-          <strong>The API did not answer.</strong> Check that the backend is running on port 8000,
-          then reload.
+          <strong>The API did not answer.</strong> Check that the backend is still running on your
+          computer, then reload.
         </p>
       )}
       {data?.problems.map((p) => <p key={p} className="notice" role="alert">{p}.</p>)}
@@ -73,7 +55,7 @@ export function PortfolioView() {
           <Trades account={data.account} />
         </div>
       )}
-    </main>
+    </>
   );
 }
 
@@ -84,8 +66,8 @@ function Setup() {
       <ol className="steps">
         <li>In Trading 212, switch to Practice, then open Settings and API.</li>
         <li>Make a key that can read account data, portfolio, order history and metadata.</li>
-        <li>Put the key and its secret in backend/.env as T212_API_KEY and T212_API_SECRET.</li>
-        <li>Restart the backend and reload this page.</li>
+        <li>On your computer, run ./start.command --key and paste the key and its secret.</li>
+        <li>Restart the dashboard.</li>
       </ol>
       <p className="muted">
         This page can only read. It has no way to place orders, and a real-money key will not work.
@@ -101,6 +83,7 @@ function Value({ account: a }: { account: Account }) {
   return (
     <section className="wide" aria-labelledby="value-heading">
       <h2 id="value-heading">Account value</h2>
+      <p className="muted">Trading 212 practice account</p>
       <p className="total">{money(a.total)}</p>
       {a.since_last && (
         <p className={tone(a.since_last.change)}>
@@ -109,7 +92,7 @@ function Value({ account: a }: { account: Account }) {
         </p>
       )}
       {a.values.length > 1 ? (
-        <LineChart
+        <ValueChart
           name="Account value"
           points={points}
           state="ready"
@@ -121,7 +104,7 @@ function Value({ account: a }: { account: Account }) {
       ) : (
         <p className="empty">
           The graph starts tomorrow. Trading 212 does not share past account values, so this
-          dashboard saves one each weekday while the backend is running.
+          dashboard saves one each weekday while it is running.
         </p>
       )}
     </section>

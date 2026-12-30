@@ -10,7 +10,7 @@ import threading
 from datetime import UTC, date, datetime
 
 from . import analytics, config, demo, service, store
-from .sources import equities, trading212
+from .sources import equities, stocks, trading212
 
 Points = analytics.Points
 ACCOUNT_TTL = 30
@@ -162,13 +162,18 @@ def overview() -> dict:
 
 
 def _past_prices(ticker: str, price: float) -> tuple[Points, str | None]:
-    if not config.ALPHAVANTAGE_API_KEY:
-        return [], "Add an Alpha Vantage key to see prices from before you held this"
     symbols, _ = store.load("t212_symbols", trading212.fetch_symbols, SYMBOLS_TTL)
     name = equities.symbol(ticker, (symbols or {}).get(ticker))
     if name is None:
         return [], "Past prices are only available for US, London and German listings"
-    points, problem = store.load(f"av_{name}", lambda: equities.fetch(name), PRICES_TTL)
+    if "." not in name and config.TIINGO_API_KEY:  # US, and shared with the stock pages
+        data, problem = store.load(f"tiingo_{name}", lambda: stocks.fetch(name), stocks.CACHE_TTL)
+        points = (data or {}).get(name)
+    elif config.ALPHA_VANTAGE_API_KEY:
+        points, problem = store.load(f"av_{name}", lambda: equities.fetch(name), PRICES_TTL)
+    else:
+        return [], ("Prices from before you held this need a free key. "
+                    "Run ./start.command --key to add one")
     matched = equities.align([(d, v) for d, v in points or []], price)
     if points and not matched:
         problem = "The past prices found do not match this holding, so they are left out"

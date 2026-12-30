@@ -42,6 +42,11 @@ export const formatDay = (day: string, year = false) =>
     timeZone: "UTC",
   });
 
+export const formatMonth = (day: string) =>
+  new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", {
+    month: "long", year: "numeric", timeZone: "UTC",
+  });
+
 export function formatAge(iso: string) {
   const minutes = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60_000));
   if (minutes < 1) return "just now";

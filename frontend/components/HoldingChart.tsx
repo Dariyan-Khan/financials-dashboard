@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { formatPrice } from "@/lib/format";
 import type { Point } from "@/lib/types";
-import { LineChart, type Mark } from "./LineChart";
+import { ValueChart, type Mark } from "./ValueChart";
 import { lastDays, RangePicker } from "./RangePicker";
 
 type Prices = {
@@ -38,7 +38,7 @@ export function HoldingChart({ ticker, name, currency }: {
 
   return (
     <>
-      <LineChart
+      <ValueChart
         name={name}
         points={points}
         state={state}
