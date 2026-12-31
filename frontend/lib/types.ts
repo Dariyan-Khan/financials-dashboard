@@ -189,9 +189,18 @@ export type Macro = {
       note: string;
       id: string | null;
       as_of: string;
+      /** For figures announced on set days. `due` means the next is out but not loaded yet. */
+      schedule: {
+        month: string | null;
+        last: string | null;
+        next: string | null;
+        due: boolean;
+      } | null;
     }[];
   }[];
   problems: string[];
+  stories: { title: string; url: string; published: string; related: number }[];
+  stories_problem: string | null;
 };
 /** One line of an answer as it arrives. */
 export type ChatPart = {

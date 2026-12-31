@@ -7,6 +7,7 @@ from zlib import crc32
 from . import analytics, config, demo, store
 from .catalog import BY_ID, CATALOG, PAGE_OF, PAGES, SHARES_AS_OF, Indicator
 from .sources import crypto, ft, metals, prices, stocks
+from .sources import top_stories as top
 
 Points = analytics.Points
 
@@ -241,6 +242,14 @@ def news() -> dict:
         return {"items": demo.news(), "problem": None}
     items, problem = store.load("ft_news", ft.fetch_news)
     return {"items": items or [], "problem": problem}
+
+
+def top_stories() -> tuple[list[dict], str | None]:
+    """Recent stories to choose the Digest's top macro stories from."""
+    if config.DEMO:
+        return demo.top_stories(), None
+    items, problem = store.load("ft_top", top.fetch)
+    return items or [], problem
 
 
 def history(id_: str, days: int) -> dict:

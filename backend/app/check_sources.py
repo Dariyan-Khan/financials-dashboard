@@ -12,11 +12,14 @@ from .sources.http import SourceError
 def show_digest() -> None:
     """What the Digest says on today's numbers, to check that the rules read sensibly."""
     print("\nDigest today")
-    for theme in macro.overview()["themes"]:
+    picture = macro.overview()
+    for story in picture["stories"]:
+        print(f"  top story {story['published'][:16]} {story['title']} (+{story['related']})")
+    for theme in picture["themes"]:
         print(f"  {theme['name']}: {theme['reading']}. {theme['why']}")
         for row in theme["rows"]:
             print(f"    {row['name']}: {row['now']} (was {row['before']} {row['ago']}), "
-                  f"dated {row['as_of']}")
+                  f"dated {row['as_of']} {row['schedule'] or ''}")
     data = service.dashboard()
     for signal in data["signals"]:
         print(f"  [{signal['level']}] {signal['title']}: {signal['detail']}")

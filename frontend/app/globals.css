@@ -353,6 +353,10 @@ th.number { text-align: right; }
 .macro li > button:hover > span:first-child { text-decoration: underline; }
 .macro li b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .macro li > button .small { grid-column: 1 / -1; }
+.macro .next { color: var(--ink); font-weight: 500; white-space: nowrap; }
+.top-stories { margin: 1rem 0 1.25rem; }
+.top-stories .news { margin: 0.25rem 0 0; }
+.top-stories .news li { padding: 0.5rem 0; }
 .macro-note { padding: 0 0 0.625rem; font-size: 0.9375rem; }
 
 /* Ask Claude */

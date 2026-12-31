@@ -48,6 +48,9 @@ _RATES_2027 = [
      _FRANKFURT, "https://ec.europa.eu/eurostat/news/release-calendar",
      "01-06 02-02 03-02 04-01"),  # later dates were not published when this was written
 ]
+# The last of 2026, so that the first figures of 2027 can say when they came out.
+_LAST_2026 = {"Fed": "2026-12-09", "BoE": "2026-12-17", "CPI": "2026-12-10",
+              "UK CPI": "2026-12-16"}
 _LAST_EURO = date(2027, 4, 1)
 # Which of these matter most to commodities: gold follows US interest rates.
 _FOR_COMMODITIES = {"Fed", "CPI", "Jobs"}
@@ -75,6 +78,12 @@ def _typed(rows: list[tuple]) -> list[dict]:
                         "detail": why, "url": url, "id": None,
                         "at": datetime.combine(day, clock, zone).isoformat() if clock else None})
     return out
+
+
+def release_dates(short: str) -> list[tuple[str, str]]:
+    """Every known (day, exact time) of one release, oldest first."""
+    typed = [(e["date"], e["at"]) for e in _typed(_2027 + _RATES_2027) if e["short"] == short]
+    return [(d, "") for d in _LAST_2026.get(short, "").split()] + typed
 
 
 def rates_events(start: date, end: date) -> list[dict]:

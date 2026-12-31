@@ -108,6 +108,12 @@ def news() -> list[dict]:
                 ("bitcoin", "crypto")])]
 
 
+def top_stories() -> list[dict]:
+    return [story | {"title": f"Placeholder story about {topic}", "front": n == 0}
+            for n, (story, topic) in enumerate(zip(news(), (
+                "a central bank", "inflation", "trade tariffs", "a ceasefire"), strict=False))]
+
+
 
 
 def filings() -> dict:

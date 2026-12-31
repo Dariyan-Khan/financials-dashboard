@@ -126,6 +126,10 @@ Shows your Trading 212 **practice** account: value over time, holdings with pric
 
 The four readings come from fixed rules in `backend/app/macro.py`. The limits, such as VIX above 25 for "Stressed", are starting points to adjust.
 
+US and UK inflation and interest rates also show when the figure was last announced and when the next one is due. Those dates come from the calendar in `backend/app/catalysts.py`.
+
+**Top macro stories** are up to five FT stories from the past two days, from its front page, World and Global economy feeds. Fixed word lists in `backend/app/sources/top_stories.py` choose them, with one line for each subject. Subjects on the front page come first, then those with the most stories. The rules match words, not meaning, so they can miss a story or pick a minor one.
+
 ### Heat map
 
 Tiles are sized by company value: the latest price times the share counts in `backend/app/catalog.py`, which are worth updating once a year. Areas follow the square root of that value, so small companies stay readable.
