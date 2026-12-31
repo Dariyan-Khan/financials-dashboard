@@ -73,5 +73,8 @@ def test_crypto_and_digest_calendars():
     events = catalysts.crypto_events(date(2027, 1, 1), date(2027, 3, 31))
     assert [e["date"] for e in events if e["short"] == "Expiry"] == [
         "2027-01-29", "2027-02-26", "2027-03-26"]
+    digest = catalysts.digest_events(date(2027, 1, 1), date(2027, 6, 30))
+    assert [e["date"] for e in digest if e["short"] == "Expiry"] == ["2027-03-19", "2027-06-17"]
+    assert {"Fed", "BoE", "ECB", "CPI", "UK CPI", "Jobs", "OPEC+"} <= {e["short"] for e in digest}
     kinds = {e["kind"] for e in client.get("/api/calendar?page=digest").json()["events"]}
     assert kinds == {"market", "earnings"}

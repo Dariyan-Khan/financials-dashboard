@@ -6,7 +6,7 @@ A daily markets dashboard: what moved, how unusual each move was, what the moves
 - **What the moves say** applies fixed rules for the market regime, credit against equities, the volatility curve and the yield curve. The rules are in `backend/app/analytics.py`.
 - **Headlines** come from FT RSS feeds, matched to each page by keyword.
 
-There are six pages. **Digest** leads with the macro picture, then equities, then what is unusual and what is coming up. **Equities** is the most detailed, with a red and green heat map, seven sectors and their bellwether stocks, breadth, regions, volatility and credit as a cross-check. **Commodities** covers gold, silver, Brent, WTI, copper, natural gas and corn. **Rates & inflation** has yields, the US yield curve, inflation, central bank rates and currencies. **Crypto** covers Bitcoin, Ether and six other coins. **Portfolio** shows your Trading 212 practice account. Every row opens a chart of up to three years. The pages and rows are listed in `backend/app/catalog.py`.
+There are six pages. **Digest** leads with a calendar of what is coming up and the macro picture, then equities, then what is unusual. **Equities** is the most detailed, with a red and green heat map, seven sectors and their bellwether stocks, breadth, regions, volatility and credit as a cross-check. **Commodities** covers gold, silver, Brent, WTI, copper, natural gas and corn. **Rates & inflation** has yields, the US yield curve, inflation, central bank rates and currencies. **Crypto** covers Bitcoin, Ether and six other coins. **Portfolio** shows your Trading 212 practice account. Every row opens a chart of up to three years. The pages and rows are listed in `backend/app/catalog.py`.
 
 ## Run it
 
@@ -102,6 +102,8 @@ Tap a stock to open its page:
 - **Earnings**: reported figures against a year earlier, the share price reaction, and links to the report and announcement. Foreign companies file yearly rather than quarterly.
 
 ### Calendar
+
+The Digest opens with one calendar of the biggest dates across every market. The other pages have their own, with more detail.
 
 Upcoming results come from Alpha Vantage. They are expected dates, and companies can move them. Dates for the Fed, US inflation and jobs, the Bank of England and the ECB are typed into `backend/app/catalysts.py` from their official calendars, up to the end of 2027. Add the next year's each December.
 

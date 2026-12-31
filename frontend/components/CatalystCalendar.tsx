@@ -8,6 +8,7 @@ import { useJson } from "./CompanyView";
 const DAY = 864e5;
 const SOON = 6;
 const INTRO = {
+  digest: "Central banks, inflation, jobs, company results and other big dates across every market",
   equities: "Earnings and market events",
   commodities: "Oil and crop reports, and the US events that move gold",
   crypto: "Options expiry, and the US events that move crypto",
@@ -35,12 +36,13 @@ function weekdays(month: string) {
   return out.slice(0, 5).some((d) => d.startsWith(month)) ? out : out.slice(5);
 }
 
-/** What is scheduled over the next three months, for equities or for commodities. */
+/** What is scheduled over the next three months, for one page or across them all. */
 export function CatalystCalendar({ page, onSelect }: {
-  page: "equities" | "commodities" | "rates" | "crypto";
+  page: "digest" | "equities" | "commodities" | "rates" | "crypto";
   onSelect: (id: string) => void;
 }) {
-  const equities = page === "equities";
+  const digest = page === "digest";
+  const earnings = digest || page === "equities";
   const { body, failed } = useJson<Calendar>(`/api/calendar?page=${page}`);
   const [chosen, setChosen] = useState<string | null>(null);
   const [day, setDay] = useState<string | null>(null);
@@ -113,8 +115,8 @@ export function CatalystCalendar({ page, onSelect }: {
             </div>
             {page !== "rates" && (
               <p className="key muted">
-                {equities
-                  ? <span><i className="swatch earnings" /> Earnings</span>
+                {earnings
+                  ? <span><i className="swatch earnings" /> {digest ? "Company results and OPEC+" : "Earnings"}</span>
                   : <span><i className="swatch commodity" /> {page === "crypto" ? "Crypto" : "Commodities"}</span>}
                 <span><i className="swatch market" /> Whole market</span>
               </p>
@@ -130,13 +132,13 @@ export function CatalystCalendar({ page, onSelect }: {
           </div>
         </div>
       )}
-      {equities && body && !body.has_earnings && (
+      {earnings && body && !body.has_earnings && (
         <p className="muted small">
           To add earnings dates, get a free key from alphavantage.co, then run ./start.command --key
           on your computer.
         </p>
       )}
-      {equities && body?.has_earnings && (
+      {earnings && body?.has_earnings && (
         <p className="muted small">Earnings dates are expected, and companies can move them.</p>
       )}
       {body?.missing_after && (
@@ -145,23 +147,6 @@ export function CatalystCalendar({ page, onSelect }: {
         </p>
       )}
       {body?.problem && <p className="muted small">{body.problem}.</p>}
-    </section>
-  );
-}
-
-/** The next few things across every market, as a plain list. */
-export function ComingUp({ onSelect }: { onSelect: (id: string) => void }) {
-  const { body } = useJson<Calendar>("/api/calendar?page=digest");
-  if (!body || body.events.length === 0) return null;
-  return (
-    <section aria-labelledby="coming-heading">
-      <h2 id="coming-heading">Coming up</h2>
-      <p className="muted">Times are in your own time zone. The other pages have full calendars.</p>
-      <ul className="catalysts">
-        {body.events.slice(0, 7).map((e) => (
-          <Item key={e.date + e.title} event={e} onSelect={onSelect} dated />
-        ))}
-      </ul>
     </section>
   );
 }

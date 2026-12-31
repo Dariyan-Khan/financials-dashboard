@@ -156,7 +156,8 @@ def crypto_events(start: date, end: date) -> list[dict]:
 def digest_events(start: date, end: date) -> list[dict]:
     """The ones that matter most across every page."""
     opec = [e for e in commodity_events(start, end) if e["short"] == "OPEC+"]
-    return rates_events(start, end) + opec
+    expiry = [e for e in market_events(start, end) if e["title"].startswith("Quarterly")]
+    return rates_events(start, end) + opec + expiry
 
 
 def _reports() -> tuple[list[dict], str | None]:

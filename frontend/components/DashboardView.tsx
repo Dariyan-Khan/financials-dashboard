@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { formatAge } from "@/lib/format";
 import type { Dashboard, News, Period } from "@/lib/types";
-import { CatalystCalendar, ComingUp } from "./CatalystCalendar";
+import { CatalystCalendar } from "./CatalystCalendar";
 import { Chat } from "./Chat";
 import { CompanyView } from "./CompanyView";
 import { Glance } from "./Glance";
@@ -149,10 +149,10 @@ export function DashboardView() {
           {!company && !portfolio && <div className={busy ? "content refreshing" : "content"} key={page.id}>
             {digest && (
               <>
+                <CatalystCalendar page="digest" onSelect={show} />
                 <MacroPicture onSelect={show} />
                 <Glance indicators={data.indicators} onSelect={show} />
                 <SectorBars indicators={data.indicators} period="1d" onSelect={show} />
-                <ComingUp onSelect={show} />
                 <Outliers indicators={data.indicators} onSelect={show} />
               </>
             )}
