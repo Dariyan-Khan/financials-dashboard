@@ -2,19 +2,26 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { formatDay, formatValue } from "@/lib/format";
-import type { Indicator, Point } from "@/lib/types";
+import type { CompanyEvent, Indicator, Point } from "@/lib/types";
 
 const RANGES = [
   { label: "1M", name: "1 month", days: 31 },
   { label: "6M", name: "6 months", days: 183 },
+  { label: "YTD", name: "This year", days: 0 },
   { label: "1Y", name: "1 year", days: 365 },
   { label: "3Y", name: "3 years", days: 1095 },
 ];
 const HEIGHT = 220;
 const PAD = { top: 14, bottom: 26, left: 6 };
 
+/** Days since the last close of the previous year, which is where YTD starts. */
+const yearToDate = () => {
+  const now = new Date();
+  return Math.max(7, Math.floor((now.getTime() - Date.UTC(now.getFullYear() - 1, 11, 31)) / 864e5));
+};
+
 /** Round tick values that fall inside the data's own range. */
-function ticks(low: number, high: number) {
+export function ticks(low: number, high: number) {
   const rough = (high - low) / 5 || 1;
   const power = 10 ** Math.floor(Math.log10(rough));
   const step = ([1, 2, 5, 10].find((m) => m * power >= rough) ?? 10) * power;
@@ -23,8 +30,14 @@ function ticks(low: number, high: number) {
   return { values: out, decimals: Math.max(0, -Math.floor(Math.log10(step) + 1e-9)) };
 }
 
-export function SeriesChart({ indicator: i }: { indicator: Indicator }) {
-  const [days, setDays] = useState(183);
+export function SeriesChart({ indicator: i, events = [], start = "6M" }: {
+  indicator: Indicator;
+  /** Things to mark on the line. */
+  events?: CompanyEvent[];
+  start?: string;
+}) {
+  const [range, setRange] = useState(start);
+  const days = RANGES.find((r) => r.label === range)?.days || yearToDate();
   const [points, setPoints] = useState<Point[] | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
   const [hover, setHover] = useState<number | null>(null);
@@ -82,6 +95,11 @@ export function SeriesChart({ indicator: i }: { indicator: Indicator }) {
 
   const active = hover != null ? points?.[hover] : undefined;
   const long = days > 183;
+  const byDay = new Map(points ?? []);
+  // Earnings get a plain dot. Everything else is numbered to match the list below.
+  const marked = events.filter((e) => byDay.has(e.date));
+  const numbered = marked.filter((e) => e.kind !== "earnings");
+  const activeEvents = active ? marked.filter((e) => e.date === active[0]) : [];
 
   return (
     <div className="chart">
@@ -89,15 +107,16 @@ export function SeriesChart({ indicator: i }: { indicator: Indicator }) {
       <div className="chart-bar">
         <div className="segmented" role="group" aria-label={`Time range for ${i.name}`}>
           {RANGES.map((r) => (
-            <button key={r.days} type="button" aria-pressed={days === r.days}
-              aria-label={r.name} onClick={() => setDays(r.days)}>
+            <button key={r.label} type="button" aria-pressed={range === r.label}
+              aria-label={r.name} onClick={() => setRange(r.label)}>
               {r.label}
             </button>
           ))}
         </div>
         <p className="readout" aria-live="polite">
           {active ? (
-            <><b>{formatValue(i, active[1])}</b> {formatDay(active[0], true)}</>
+            <><b>{formatValue(i, active[1])}</b> {formatDay(active[0], true)}
+              {activeEvents.map((e) => <em key={e.title}>{e.title}</em>)}</>
           ) : (
             <span className="muted">Touch the chart to read a day</span>
           )}
@@ -139,6 +158,16 @@ export function SeriesChart({ indicator: i }: { indicator: Indicator }) {
               className="line"
               points={points.map((p) => `${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join(" ")}
             />
+            {marked.filter((e) => e.kind === "earnings").map((e) => (
+              <circle key={e.date + e.title} className="earnings-dot" cx={x(e.date)}
+                cy={y(byDay.get(e.date)!)} r="4" />
+            ))}
+            {numbered.map((e, n) => (
+              <g key={e.date + e.title} className="event-dot">
+                <circle cx={x(e.date)} cy={y(byDay.get(e.date)!)} r="9" />
+                <text x={x(e.date)} y={y(byDay.get(e.date)!) + 4} textAnchor="middle">{n + 1}</text>
+              </g>
+            ))}
             {active && (
               <>
                 <line className="cross" x1={x(active[0])} x2={x(active[0])}
@@ -153,6 +182,27 @@ export function SeriesChart({ indicator: i }: { indicator: Indicator }) {
           <p className="empty">There is no history for this range.</p>
         )}
       </div>
+
+      {marked.length > 0 && (
+        <>
+          {marked.length > numbered.length && (
+            <p className="key muted"><span><i className="earnings-key" /> Reported results</span></p>
+          )}
+          <ol className="event-list">
+            {numbered.map((e, n) => (
+              <li key={e.date + e.title}>
+                <span className="event-number" aria-hidden="true">{n + 1}</span>
+                <div>
+                  {e.url
+                    ? <a href={e.url} target="_blank" rel="noreferrer">{e.title}</a>
+                    : <b>{e.title}</b>}
+                  <p className="muted small">{formatDay(e.date, true)}. {e.detail}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
 
       <div className="chart-foot">
         <span className="muted small">{i.source}, {i.key}</span>

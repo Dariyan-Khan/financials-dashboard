@@ -1,11 +1,11 @@
 import { Fragment } from "react";
-import { formatChange, formatDay, formatValue, PERIODS } from "@/lib/format";
-import type { Indicator, Period } from "@/lib/types";
+import { formatChange, formatDay, formatMonth, formatValue, PERIODS } from "@/lib/format";
+import type { Group, Indicator, Period } from "@/lib/types";
 import { SeriesChart } from "./SeriesChart";
 import { Sparkline } from "./Sparkline";
 
 export function IndicatorTable({ groups, indicators, period, open, onToggle }: {
-  groups: { id: string; name: string }[];
+  groups: Group[];
   indicators: Indicator[];
   period: Period;
   open: string | null;
@@ -23,7 +23,7 @@ export function IndicatorTable({ groups, indicators, period, open, onToggle }: {
           <th scope="col" className="range-cell">1-year range</th>
         </tr>
       </thead>
-      {groups.map((g) => (
+      {groups.filter((g) => indicators.some((i) => i.group === g.id)).map((g) => (
         <tbody key={g.id}>
           <tr className="group"><th colSpan={5} scope="colgroup">{g.name}</th></tr>
           {indicators.filter((i) => i.group === g.id).map((i) => (
@@ -34,8 +34,9 @@ export function IndicatorTable({ groups, indicators, period, open, onToggle }: {
                     {i.name}
                   </button>
                   <span className="muted small">
-                    {i.as_of ? formatDay(i.as_of) : "No data"}
+                    {!i.as_of ? "No data" : i.monthly ? formatMonth(i.as_of) : formatDay(i.as_of)}
                     {i.late && <em className="late">Late</em>}
+                    {i.outlier && <em className="watch" title={i.outlier.text}>Unusual</em>}
                   </span>
                 </th>
                 <td className="spark-cell"><Sparkline values={i.spark} /></td>

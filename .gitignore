@@ -8,7 +8,12 @@ __pycache__/
 .ruff_cache/
 # Cached market data is licensed by its publishers: never commit it
 backend/.cache/
+# Your account history: never commit it
+backend/.data/
 .env
 .env.*
 !.env.example
+# The password share.command saves
+.password
 .DS_Store
+frontend/build.log

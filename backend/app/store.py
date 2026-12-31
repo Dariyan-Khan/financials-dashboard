@@ -11,6 +11,7 @@ from .sources.http import SourceError
 
 _locks: dict[str, threading.Lock] = {}
 _guard = threading.Lock()
+_parsed: dict[str, tuple[tuple[str, int], tuple[float, Any]]] = {}  # files already read
 _failed: dict[str, tuple[float, str]] = {}
 FAILURE_PAUSE = 120  # seconds before a failed source is tried again
 
@@ -25,9 +26,14 @@ def _path(key: str):
 
 
 def _read(key: str) -> tuple[float, Any] | None:
+    path = _path(key)
     try:
-        saved = json.loads(_path(key).read_text())
-        return saved["at"], saved["data"]
+        stamp = (str(path), path.stat().st_mtime_ns)
+        if key in _parsed and _parsed[key][0] == stamp:
+            return _parsed[key][1]
+        saved = json.loads(path.read_text())
+        _parsed[key] = (stamp, (saved["at"], saved["data"]))
+        return _parsed[key][1]
     except (OSError, ValueError, KeyError):
         return None
 
@@ -53,8 +59,13 @@ def _recently_failed(key: str) -> bool:
     return key in _failed and time.time() - _failed[key][0] < FAILURE_PAUSE
 
 
-def load(key: str, fetch: Callable[[], Any]) -> tuple[Any | None, str | None]:
-    """Return (data, problem). Either, both or neither can be None."""
+def load(key: str, fetch: Callable[[], Any],
+         ttl: int | None = None, wait: bool = False) -> tuple[Any | None, str | None]:
+    """Return (data, problem). Either, both or neither can be None.
+
+    With wait, an old copy is replaced before answering instead of afterwards.
+    """
+    ttl = config.CACHE_TTL if ttl is None else ttl
     lock = _lock(key)
     saved = _read(key)
     if saved is None:
@@ -63,7 +74,13 @@ def load(key: str, fetch: Callable[[], Any]) -> tuple[Any | None, str | None]:
             if saved is None and not _recently_failed(key):
                 _refresh(key, fetch)
                 saved = _read(key)
-    elif (time.time() - saved[0] > config.CACHE_TTL and not _recently_failed(key)
+    elif wait and time.time() - saved[0] > ttl:
+        with lock:
+            saved = _read(key) or saved
+            if time.time() - saved[0] > ttl and not _recently_failed(key):
+                _refresh(key, fetch)
+                saved = _read(key) or saved
+    elif (time.time() - saved[0] > ttl and not _recently_failed(key)
           and lock.acquire(blocking=False)):
         def work() -> None:
             try:

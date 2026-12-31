@@ -2,44 +2,44 @@
 
 import { useState } from "react";
 import { formatAge } from "@/lib/format";
-import type { News } from "@/lib/types";
+import type { News, Page } from "@/lib/types";
 
-const FIRST = 10;
-
-export function Headlines({ news, group, groups }: {
+export function Headlines({ news, page, pages, first = 10, wide = false }: {
   news: News | null;
-  group: string;
-  groups: { id: string; name: string }[];
+  page: Page;
+  pages: Page[];
+  first?: number;
+  wide?: boolean;
 }) {
   const [all, setAll] = useState(false);
-  const name = groups.find((g) => g.id === group)?.name;
-  const items = (news?.items ?? []).filter((n) => group === "all" || n.topics.includes(group));
+  const digest = page.id === "digest";
+  const items = (news?.items ?? []).filter((n) => digest || n.topics.includes(page.id));
 
   return (
-    <section className="wide" aria-labelledby="news-heading">
+    <section className={wide ? "wide" : undefined} aria-labelledby="news-heading">
       <h2 id="news-heading">
-        {name ? `Financial Times headlines: ${name}` : "Financial Times headlines"}
+        {digest ? "Financial Times headlines" : `Financial Times on ${page.name.toLowerCase()}`}
       </h2>
       <p className="muted">Stories open on ft.com, where your subscription applies.</p>
       {!news && <p className="empty" role="status">Loading headlines.</p>}
       {news?.problem && <p className="empty">{news.problem}</p>}
       {news && !news.problem && items.length === 0 && (
-        <p className="empty">No recent headlines mention this market.</p>
+        <p className="empty">No recent headlines are about this.</p>
       )}
       <ul className="news">
-        {(all ? items : items.slice(0, FIRST)).map((n) => (
+        {(all ? items : items.slice(0, first)).map((n) => (
           <li key={n.url + n.title}>
             <a href={n.url} target="_blank" rel="noreferrer">{n.title}</a>
             {n.summary && <p>{n.summary}</p>}
             <p className="muted small">
               {[n.section, formatAge(n.published),
-                ...n.topics.map((t) => groups.find((g) => g.id === t)?.name)]
+                ...n.topics.map((t) => digest && pages.find((p) => p.id === t)?.name)]
                 .filter(Boolean).join(", ")}
             </p>
           </li>
         ))}
       </ul>
-      {items.length > FIRST && (
+      {items.length > first && (
         <button type="button" className="button" onClick={() => setAll((a) => !a)}>
           {all ? "Show fewer" : `Show all ${items.length}`}
         </button>

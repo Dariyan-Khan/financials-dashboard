@@ -1,11 +1,22 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { formatAge, PERIODS } from "@/lib/format";
+import { formatAge } from "@/lib/format";
 import type { Dashboard, News, Period } from "@/lib/types";
+import { CatalystCalendar, ComingUp } from "./CatalystCalendar";
+import { Chat } from "./Chat";
+import { CompanyView } from "./CompanyView";
+import { Glance } from "./Glance";
+import { CommodityMap, CryptoMap, HeatMap, RatesMap } from "./HeatMap";
 import { Headlines } from "./Headlines";
 import { IndicatorTable } from "./IndicatorTable";
+import { MacroPicture } from "./MacroPicture";
 import { Movers } from "./Movers";
+import { Outliers } from "./Outliers";
+import { PeriodPicker } from "./PeriodPicker";
+import { RatesOverview } from "./RatesOverview";
+import { PortfolioView } from "./PortfolioView";
+import { SectorBars } from "./SectorBars";
 import { Signals } from "./Signals";
 
 async function getJson<T>(url: string): Promise<T> {
@@ -20,7 +31,7 @@ export function DashboardView() {
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(true);
   const [period, setPeriod] = useState<Period>("1d");
-  const [group, setGroup] = useState("all");
+  const [pageId, setPageId] = useState("digest");
   const [open, setOpen] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -42,12 +53,42 @@ export function DashboardView() {
     void load();
   }, [load]);
 
+  // The page lives in the address, so the back button and bookmarks work.
+  useEffect(() => {
+    const read = () => setPageId(window.location.hash.slice(1) || "digest");
+    read();
+    window.addEventListener("hashchange", read);
+    return () => window.removeEventListener("hashchange", read);
+  }, []);
+
+  const company = data?.indicators.find((i) => i.detail && `company-${i.id}` === pageId);
+  const page = data?.pages.find((p) => p.id === (company?.page ?? pageId)) ?? data?.pages[0];
+  const portfolio = pageId === "portfolio";
+  const digest = page?.id === "digest";
+  const shown = data?.indicators.filter((i) => digest || i.page === page?.id) ?? [];
+  // The Digest leads with the overall regime, breadth and anything worth watching.
+  const signals = data?.signals.filter((s) =>
+    digest ? s.level === "warn" || s.id === "regime" || s.id === "breadth" : s.page === page?.id,
+  ) ?? [];
+
+  /** Open one market's chart, on whichever page it lives. */
   const show = (id: string) => {
-    setGroup("all");
+    const market = data?.indicators.find((i) => i.id === id);
+    const target = market?.page;
+    if (!target) return;
+    if (market.detail) {
+      window.location.hash = `company-${id}`;
+      window.scrollTo(0, 0);
+      return;
+    }
     setOpen(id);
-    requestAnimationFrame(() =>
-      document.getElementById(`row-${id}`)?.scrollIntoView({ block: "center" }),
-    );
+    if (target !== pageId) {
+      setPageId(target);
+      window.location.hash = target;
+    }
+    setTimeout(() => {
+      document.getElementById(`row-${id}`)?.scrollIntoView({ block: "center" });
+    }, 60);
   };
 
   return (
@@ -76,47 +117,113 @@ export function DashboardView() {
       )}
       {failed && (
         <p className="notice" role="alert">
-          <strong>The API did not answer.</strong> Check that the backend is running on port 8000,
-          then reload.
+          <strong>The API did not answer.</strong> Check that the dashboard is still running on your
+          computer, then reload.
         </p>
       )}
       {!data && busy && (
         <p className="waiting" role="status">
-          Downloading prices. The first load of the day can take up to a minute.
+          Downloading prices. The first load can take a minute or two.
         </p>
       )}
 
-      {data && (
-        <div className={busy ? "content refreshing" : "content"}>
-          <Movers indicators={data.indicators} onSelect={show} />
-          <Signals signals={data.signals} />
+      {data && page && (
+        <>
+          <nav className="pages" aria-label="Pages">
+            {data.pages.map((p) => (
+              <a key={p.id} href={`#${p.id}`} 
+                aria-current={!portfolio && p.id === page.id ? "page" : undefined}>
+                {p.name}
+              </a>
+            ))}
+            <a href="#portfolio" aria-current={portfolio ? "page" : undefined}>Portfolio</a>
+          </nav>
 
-          <section className="wide" aria-labelledby="all-heading">
-            <h2 id="all-heading">Every market</h2>
-            <div className="filters">
-              <label>
-                <span>Change over</span>
-                <select value={period} onChange={(e) => setPeriod(e.target.value as Period)}>
-                  {PERIODS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
-                </select>
-              </label>
-              <label>
-                <span>Markets and headlines</span>
-                <select value={group} onChange={(e) => setGroup(e.target.value)}>
-                  <option value="all">All</option>
-                  {data.groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-                </select>
-              </label>
-            </div>
-            <IndicatorTable
-              groups={data.groups.filter((g) => group === "all" || g.id === group)}
-              indicators={data.indicators}
-              period={period}
-              open={open}
-              onToggle={(id) => setOpen((current) => (current === id ? null : id))}
-            />
+          {portfolio && <PortfolioView version={data.generated_at} />}
+
+          {company && <CompanyView
+            key={company.id}
+            indicator={company}
+            spot={data.indicators.find((i) => i.id === company.spot)}
+          />}
+          {!company && !portfolio && <div className={busy ? "content refreshing" : "content"} key={page.id}>
+            {digest && (
+              <>
+                <MacroPicture onSelect={show} />
+                <Glance indicators={data.indicators} onSelect={show} />
+                <SectorBars indicators={data.indicators} period="1d" onSelect={show} />
+                <ComingUp onSelect={show} />
+                <Outliers indicators={data.indicators} onSelect={show} />
+              </>
+            )}
+            {!digest && <PeriodPicker period={period} onChange={setPeriod} />}
+            {page.id === "equities" && (
+              <>
+                <HeatMap
+                  indicators={data.indicators}
+                  hasStocks={data.has_stocks}
+                  period={period}
+                  onSelect={show}
+                />
+                <CatalystCalendar page="equities" onSelect={show} />
+                <SectorBars indicators={data.indicators} period={period} onSelect={show} />
+              </>
+            )}
+            {page.id === "commodities" && (
+              <>
+                <CommodityMap
+                  indicators={data.indicators}
+                  hasStocks={data.has_stocks}
+                  period={period}
+                  onSelect={show}
+                />
+                <CatalystCalendar page="commodities" onSelect={show} />
+              </>
+            )}
+            {page.id === "crypto" && (
+              <>
+                <CryptoMap indicators={data.indicators} period={period} onSelect={show} />
+                <CatalystCalendar page="crypto" onSelect={show} />
+              </>
+            )}
+            {page.id === "rates" && (
+              <>
+                <RatesMap indicators={data.indicators} period={period} onSelect={show} />
+                <RatesOverview />
+                <CatalystCalendar page="rates" onSelect={show} />
+                <Movers indicators={shown} onSelect={show} />
+              </>
+            )}
+            {signals.length > 0 && <Signals signals={signals} wide={digest} />}
+            {page.id === "equities" && (
+              <>
+                <Movers indicators={shown} onSelect={show} />
+                <Headlines news={news} page={page} pages={data.pages} first={4} />
+              </>
+            )}
+
+            {!digest && (
+              <section className="wide" aria-labelledby="all-heading">
+                <h2 id="all-heading">Every market on this page</h2>
+                <p className="muted">Tap a row for its chart and what it means.</p>
+                <IndicatorTable
+                  groups={page.groups}
+                  indicators={data.indicators}
+                  period={period}
+                  open={open}
+                  onToggle={(id) =>
+                    data.indicators.find((i) => i.id === id)?.detail
+                      ? show(id)
+                      : setOpen((current) => (current === id ? null : id))}
+                />
+              </section>
+            )}
+            {page.id !== "equities" && (
+              <Headlines news={news} page={page} pages={data.pages} wide />
+            )}
+
             {data.problems.length > 0 && (
-              <details className="problems">
+              <details className="problems wide">
                 <summary>
                   {data.problems.length} {data.problems.length === 1 ? "source" : "sources"} had a
                   problem. Saved numbers are shown where there are any.
@@ -124,10 +231,11 @@ export function DashboardView() {
                 <ul>{data.problems.map((p) => <li key={p}>{p}</li>)}</ul>
               </details>
             )}
-          </section>
-
-          <Headlines news={news} group={group} groups={data.groups} />
-        </div>
+          </div>}
+        </>
+      )}
+      {data && page && !portfolio && (
+        <Chat page={company ? pageId : page.id} name={company?.name ?? page.name} />
       )}
     </main>
   );
