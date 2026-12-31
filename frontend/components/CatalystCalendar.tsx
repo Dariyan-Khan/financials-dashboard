@@ -151,7 +151,7 @@ export function CatalystCalendar({ page, onSelect }: {
   );
 }
 
-function Item({ event: e, dated, onSelect }: {
+export function Item({ event: e, dated, onSelect }: {
   event: Catalyst;
   dated: boolean;
   onSelect: (id: string) => void;

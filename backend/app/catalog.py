@@ -85,7 +85,7 @@ def _coin(ticker: str, name: str, decimals: int, supply: float, why: str) -> Ind
 
 
 def _stock(ticker: str, name: str, sector: str, shares: float, why: str) -> Indicator:
-    # Left out of "What moved most", where 29 stocks would crowd out the markets.
+    # Left out of "What moved most", where 31 stocks would crowd out the markets.
     return Indicator(ticker.lower(), name, "bellwethers", "pct", "tiingo", ticker, why,
                      rank=False, sector=sector, shares=shares)
 
@@ -169,6 +169,11 @@ CATALOG: list[Indicator] = [
            "Makes the machines that make chips, so its orders look ahead."),
     _stock("MSFT", "Microsoft", "ai", 7.426,
            "Its data centre budget sets the pace for AI suppliers."),
+    _stock("ANT", "Anthropic", "ai", 13.22,
+           "Makes the Claude AI models. Listed in November 2026, so its history is short."),
+    _stock("SPCX", "SpaceX", "ai", 13.58,
+           "Rockets and Starlink, and AI through xAI. Listed in June 2026, so its history is "
+           "short."),
     _stock("GOOGL", "Alphabet", "tmt", 12.29, "Search and YouTube adverts, and cloud."),
     _stock("META", "Meta", "tmt", 2.555, "Digital advertising, and heavy AI spending."),
     _stock("AAPL", "Apple", "tmt", 14.53, "Demand for phones and other devices."),

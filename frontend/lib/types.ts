@@ -244,11 +244,24 @@ export type Account = {
   currency: string;
   total: number;
   cash: number;
+  /** Cash not set aside for waiting orders. */
+  available: number | null;
   invested: number;
   unrealised: number;
   realised: number;
   holdings: Holding[];
   values: Point[];
+  /** The value of every holding added up. */
+  gmv: number;
+  /** Profit on open and closed trades together. */
+  pnl: number;
+  pnl_day: { since: string; change: number } | null;
+  histories: Record<"pnl" | "gmv" | "cash" | "sharpe", Point[]>;
+  sharpe: number | null;
+  /** Days still to save before there is a Sharpe ratio. */
+  sharpe_needs: number;
+  /** The last day that was worked out from trades and not saved at the time. */
+  estimated_until: string | null;
   since_last: Since;
   since_start: Since;
   drawdown: number | null;
@@ -271,4 +284,45 @@ export type Portfolio = {
   generated_at: string;
   problems: string[];
   account: Account | null;
+};
+
+/** A move worth noticing, judged against that market's own past year. */
+export type Flag = { id: string; indicator: string; rule: string; as_of: string; detail: string; sector?: string };
+
+export type SectorTab = {
+  id: string;
+  name: string;
+  /** Ids of rows from elsewhere to show beside the sector. */
+  related: string[];
+  flags: Flag[];
+  /** For each stock, points ahead of its sector over each period. */
+  against: Record<string, Partial<Record<Period, number | null>>>;
+  stories: {
+    title: string;
+    url: string;
+    outlet: string;
+    published: string;
+    about: string[];
+    others: string[];
+  }[];
+  news_problem: string | null;
+  dates: Catalyst[];
+  problems: string[];
+};
+
+export type Instrument = { ticker: string; name: string; symbol: string; currency: string };
+
+export type PendingOrder = {
+  id: number;
+  at: string | null;
+  ticker: string;
+  name: string;
+  currency: string;
+  side: "BUY" | "SELL";
+  quantity: number;
+  filled: number;
+  type: string;
+  limit: number | null;
+  stop: number | null;
+  status: string;
 };

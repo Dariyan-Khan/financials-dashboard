@@ -17,6 +17,8 @@ import { PeriodPicker } from "./PeriodPicker";
 import { RatesOverview } from "./RatesOverview";
 import { PortfolioView } from "./PortfolioView";
 import { SectorBars } from "./SectorBars";
+import { SectorChanges } from "./SectorChanges";
+import { SectorView } from "./SectorView";
 import { Signals } from "./Signals";
 
 async function getJson<T>(url: string): Promise<T> {
@@ -62,7 +64,11 @@ export function DashboardView() {
   }, []);
 
   const company = data?.indicators.find((i) => i.detail && `company-${i.id}` === pageId);
-  const page = data?.pages.find((p) => p.id === (company?.page ?? pageId)) ?? data?.pages[0];
+  // Each sector has a tab under Equities, at #equities/energy_eq and so on.
+  const [pageName, tabId] = pageId.split("/");
+  const sectors = data?.indicators.filter((i) => i.group === "sectors") ?? [];
+  const sector = pageName === "equities" ? sectors.find((s) => s.id === tabId) : undefined;
+  const page = data?.pages.find((p) => p.id === (company?.page ?? pageName)) ?? data?.pages[0];
   const portfolio = pageId === "portfolio";
   const digest = page?.id === "digest";
   const shown = data?.indicators.filter((i) => digest || i.page === page?.id) ?? [];
@@ -78,6 +84,11 @@ export function DashboardView() {
     if (!target) return;
     if (market.detail) {
       window.location.hash = `company-${id}`;
+      window.scrollTo(0, 0);
+      return;
+    }
+    if (market.group === "sectors") {
+      window.location.hash = `equities/${id}`;
       window.scrollTo(0, 0);
       return;
     }
@@ -139,14 +150,33 @@ export function DashboardView() {
             <a href="#portfolio" aria-current={portfolio ? "page" : undefined}>Portfolio</a>
           </nav>
 
-          {portfolio && <PortfolioView version={data.generated_at} />}
+          {portfolio && <PortfolioView version={data.generated_at}
+            indicators={data.indicators} />}
 
           {company && <CompanyView
             key={company.id}
             indicator={company}
             spot={data.indicators.find((i) => i.id === company.spot)}
           />}
-          {!company && !portfolio && <div className={busy ? "content refreshing" : "content"} key={page.id}>
+          {page.id === "equities" && !portfolio && !company && (
+            <nav className="tabs" aria-label="Equity sectors">
+              <a href="#equities" aria-current={sector ? undefined : "page"}>Overview</a>
+              {sectors.map((s) => (
+                <a key={s.id} href={`#equities/${s.id}`}
+                  aria-current={s.id === sector?.id ? "page" : undefined}>{s.name}</a>
+              ))}
+            </nav>
+          )}
+
+          {sector && (
+            <div className={busy ? "content refreshing" : "content"} key={sector.id}>
+              <PeriodPicker period={period} onChange={setPeriod} />
+              <SectorView sector={sector} indicators={data.indicators} hasStocks={data.has_stocks}
+                period={period} version={data.generated_at} open={open} onSelect={show}
+                onToggle={(id) => setOpen((current) => (current === id ? null : id))} />
+            </div>
+          )}
+          {!company && !portfolio && !sector && <div className={busy ? "content refreshing" : "content"} key={page.id}>
             {digest && (
               <>
                 <CatalystCalendar page="digest" onSelect={show} />
@@ -167,6 +197,8 @@ export function DashboardView() {
                 />
                 <CatalystCalendar page="equities" onSelect={show} />
                 <SectorBars indicators={data.indicators} period={period} onSelect={show} />
+                <SectorChanges sectors={sectors} indicators={data.indicators}
+                  version={data.generated_at} />
               </>
             )}
             {page.id === "commodities" && (

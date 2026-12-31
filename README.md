@@ -101,6 +101,17 @@ Tap a stock to open its page:
 - **Important news**, only when there is some. A filing counts if the SEC treats the event as major, or if the shares also moved at least twice a typical day. An FT headline counts only if it names the company and the shares moved that much.
 - **Earnings**: reported figures against a year earlier, the share price reaction, and links to the report and announcement. Foreign companies file yearly rather than quarterly.
 
+### Sector tabs
+
+**Equities** has a tab for each of the seven sectors, with:
+
+- **Moves** for the sector against the S&P 500, and for each bellwether against its sector.
+- **Unusual moves** from the past five sessions, by the rules in `backend/app/flags.py`: a day or week at least three times a typical one, a stock breaking away from its sector, or a new one-year high or low. The Overview lists them for every sector.
+- **News** from the past three days, from Google News limited to eight large outlets, plus the FT. Fixed rules in `backend/app/sources/sector_news.py` drop price recaps and join repeats. Google refuses bursts, so each sector makes two spaced searches an hour, only while its tab is in use.
+- **Results coming up** for its bellwethers.
+
+What each tab searches for is in `backend/app/sectors.py`.
+
 ### Calendar
 
 The Digest opens with one calendar of the biggest dates across every market. The other pages have their own, with more detail.
@@ -118,11 +129,14 @@ Every page has an **Ask Claude** button. Claude sees the page you are on and the
 
 ### Portfolio
 
-Shows your Trading 212 **practice** account: value over time, holdings with price graphs, trades and statistics. It only reads. There is no code to place orders, and the address is fixed to the practice server. In Trading 212, switch to Practice and make a key under Settings, API, allowing only account data, portfolio, order history and metadata. Then run `./start.command --key`.
+Shows your Trading 212 **practice** account: value over time, holdings with price graphs, trades and statistics. You can also buy, sell and cancel orders with practice money. The address is fixed to the practice server, so no order can use real money. In Trading 212, switch to Practice and make a key under Settings, API, allowing account data, portfolio, order history and metadata, plus reading and executing orders if you want to trade. Then run `./start.command --key`.
 
-- **Account history starts when you connect.** Trading 212's API has no past account values, so the dashboard saves one each weekday in `backend/.data` while it runs. Returns, drawdown and volatility count from the first saved day. If you reset the practice balance, delete that folder, or the reset will look like a gain or loss.
+- **Account history** is saved each weekday in `backend/.data` while the dashboard runs, because Trading 212's API has no past account values. Missing days, back to your first trade, are worked out from your trades, closing prices and exchange rates. Those are estimates: they do not allow for dividends or money paid in or out.
+- **PnL** is profit on open and closed trades together. **GMV** is the value of every holding added up. **Sharpe** is the yearly return above cash (SONIA for a pound account) divided by yearly volatility, over the last 63 daily moves. It needs at least 20.
+- **Resetting:** if you reset the practice balance, delete that folder, or the reset will look like a gain or loss.
 - **Price graphs** use Tiingo for US listings, up to three years, and Alpha Vantage for London and German ones, about 100 trading days. Tiingo adjusts old prices for dividends, so an old trade can sit slightly off the line. Each holding you open uses one request from the same limits as the rest of the dashboard.
-- **Anyone with the dashboard's password can see it.**
+- **Orders** are market or limit orders, checked on a review step first. An order sent while the market is closed waits until it opens. Each is sent once and never retried, because Trading 212 treats a repeat as a second order.
+- **Anyone with the dashboard's password can see it and place practice orders.** With `--phone` there is no password, so that is anyone on your Wi-Fi.
 
 ### Macro picture
 
@@ -138,7 +152,7 @@ Tiles are sized by company value: the latest price times the share counts in `ba
 
 ### Commodities and index ETFs
 
-Gold, silver, oil, copper, gas, corn and the main indices follow US-listed funds, because no free official source has them all daily. Gold and silver funds hold the metal. The oil, copper, gas and corn funds hold futures, so over months they can drift from the spot price. Each has the same page as a stock, without filings or earnings. Gold, silver, Brent and WTI pages also show the latest futures settlement, with a free [API Ninjas](https://api-ninjas.com) key. That plan is for evaluation and non-commercial use and does not allow its prices to be stored, so they are looked up each time and there is no history. Tiingo allows 50 requests an hour and the lists now use 48, so take one out before adding many more.
+Gold, silver, oil, copper, gas, corn and the main indices follow US-listed funds, because no free official source has them all daily. Gold and silver funds hold the metal. The oil, copper, gas and corn funds hold futures, so over months they can drift from the spot price. Each has the same page as a stock, without filings or earnings. Gold, silver, Brent and WTI pages also show the latest futures settlement, with a free [API Ninjas](https://api-ninjas.com) key. That plan is for evaluation and non-commercial use and does not allow its prices to be stored, so they are looked up each time and there is no history. Tiingo allows 50 requests an hour and the lists now use all 50, so take one out before adding another.
 
 ### Sectors
 

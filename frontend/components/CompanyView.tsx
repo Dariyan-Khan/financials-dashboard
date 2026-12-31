@@ -40,8 +40,8 @@ export function CompanyView({ indicator: i, spot }: {
   return (
     <div className="content company">
       <section className="wide" aria-labelledby="company-heading">
-        <a className="back" href={`#${i.page}`}>
-          Back to {BACK[i.page] ?? "Equities"}
+        <a className="back" href={i.sector ? `#equities/${i.sector}` : `#${i.page}`}>
+          Back to {(i.sector && body?.sector_name) || (BACK[i.page] ?? "Equities")}
         </a>
         <div className="company-top">
           <div>

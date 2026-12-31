@@ -108,6 +108,15 @@ def news() -> list[dict]:
                 ("bitcoin", "crypto")])]
 
 
+def sector_stories(names: list[str]) -> list[dict]:
+    now = datetime.now(UTC)
+    return [{"title": f"{name} placeholder: {event}", "url": "https://www.ft.com/markets",
+             "outlet": "Demo", "published": (now - timedelta(hours=n * 5 + 1)).isoformat()}
+            for n, (name, event) in enumerate(zip(names, (
+                "quarterly profit beats forecasts", "regulators open a probe",
+                "takeover bid rejected", "chief executive steps down"), strict=False))]
+
+
 def top_stories() -> list[dict]:
     return [story | {"title": f"Placeholder story about {topic}", "front": n == 0}
             for n, (story, topic) in enumerate(zip(news(), (

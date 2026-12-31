@@ -59,6 +59,16 @@ def _recently_failed(key: str) -> bool:
     return key in _failed and time.time() - _failed[key][0] < FAILURE_PAUSE
 
 
+def expire(key: str) -> None:
+    """Make the saved copy count as old, so that the next load replaces it."""
+    with _lock(key):
+        if saved := _read(key):
+            temporary = _path(key).with_suffix(".tmp")
+            temporary.write_text(json.dumps({"at": 0, "data": saved[1]}))
+            temporary.replace(_path(key))
+        _failed.pop(key, None)
+
+
 def load(key: str, fetch: Callable[[], Any],
          ttl: int | None = None, wait: bool = False) -> tuple[Any | None, str | None]:
     """Return (data, problem). Either, both or neither can be None.

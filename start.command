@@ -38,7 +38,7 @@ if [ "$1" = "--key" ]; then
   [ -z "$claude" ] || [[ "$claude" =~ ^sk-ant-[A-Za-z0-9_-]{20,}$ ]] || bad "That does not look like a Claude API key."
   echo
   echo "6. Your portfolio. In Trading 212, switch to Practice, then make a key under Settings, API."
-  echo "   Allow only account data, portfolio, order history and metadata."
+  echo "   Allow account data, portfolio, order history and metadata. To trade, allow orders too."
   read -rsp "   Paste the key here (nothing will show): " t212; echo
   read -rsp "   Paste the secret here (nothing will show): " t212s; echo
   t212=${t212:-$(saved T212_API_KEY)}; t212s=${t212s:-$(saved T212_API_SECRET)}
@@ -107,7 +107,12 @@ export NEXT_TELEMETRY_DISABLED=1 API_URL="http://127.0.0.1:$API_PORT"
   || fail "The page could not be built. Details may be in frontend/build.log."
 
 echo "3/3  Starting"
-end_servers() { kill $api $web 2>/dev/null; wait $api $web 2>/dev/null; }
+end_servers() {
+  kill $api $web 2>/dev/null
+  for _ in $(seq 20); do kill -0 $api 2>/dev/null || kill -0 $web 2>/dev/null || break; sleep 0.5; done
+  kill -9 $api $web 2>/dev/null  # a request that never ends must not block a restart
+  wait $api $web 2>/dev/null
+}
 stop() { trap - EXIT INT TERM HUP; end_servers; echo "Stopped."; exit 0; }
 trap stop EXIT INT TERM HUP
 (cd backend && exec .venv/bin/uvicorn app.main:app --port $API_PORT --log-level warning) & api=$!

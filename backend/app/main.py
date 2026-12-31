@@ -2,13 +2,25 @@ import json
 from contextlib import asynccontextmanager
 from typing import Annotated, Literal
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from . import catalysts, chat, company, config, crypto, demo, macro, portfolio, rates, service
+from . import (
+    catalysts,
+    chat,
+    company,
+    config,
+    crypto,
+    demo,
+    macro,
+    portfolio,
+    rates,
+    sectors,
+    service,
+)
 from .catalog import BY_ID
-from .sources import futures
+from .sources import futures, trading212
 from .sources.http import SourceError
 
 CalendarPage = Literal["equities", "commodities", "rates", "crypto", "digest"]
@@ -33,6 +45,18 @@ def health() -> dict:
 @app.get("/api/dashboard")
 def dashboard() -> dict:
     return service.dashboard()
+
+
+@app.get("/api/sectors")
+def sector_changes() -> dict:
+    return {"flags": sectors.changed()}
+
+
+@app.get("/api/sectors/{id_}")
+def sector_tab(id_: str) -> dict:
+    if id_ not in sectors.TABS:
+        raise HTTPException(404, "No such sector")
+    return sectors.tab(id_)
 
 
 @app.get("/api/news")
@@ -99,6 +123,52 @@ def macro_overview() -> dict:
 @app.get("/api/portfolio")
 def portfolio_overview() -> dict:
     return portfolio.overview()
+
+
+def from_dashboard(x_dashboard: Annotated[str | None, Header()] = None) -> None:
+    """Refuse orders started by another website.
+
+    A browser adds the saved password to requests from any site, but another site cannot
+    add this header without permission, which is never given.
+    """
+    if x_dashboard != "1":
+        raise HTTPException(403, "Orders can only be placed from the dashboard")
+
+
+class Order(BaseModel):
+    request_id: str = Field(min_length=8, max_length=64)
+    ticker: str = Field(pattern=r"^[A-Za-z0-9._-]{1,40}$")
+    side: Literal["BUY", "SELL"]
+    quantity: float = Field(gt=0, le=1e9, allow_inf_nan=False)
+    limit: float | None = Field(default=None, gt=0, le=1e9, allow_inf_nan=False)
+    keep: bool = False  # keep a limit order open after today
+
+
+@app.get("/api/portfolio/instruments")
+def portfolio_search(q: Annotated[str, Query(min_length=1, max_length=60)]) -> dict:
+    return portfolio.search(q)
+
+
+@app.get("/api/portfolio/orders")
+def portfolio_orders() -> dict:
+    return portfolio.orders()
+
+
+@app.post("/api/portfolio/orders", dependencies=[Depends(from_dashboard)])
+def place_order(order: Order) -> dict:
+    try:
+        return portfolio.place(**order.model_dump())
+    except trading212.OrderError as error:
+        raise HTTPException(400, str(error)) from error
+
+
+@app.delete("/api/portfolio/orders/{order_id}", dependencies=[Depends(from_dashboard)])
+def cancel_order(order_id: int) -> dict:
+    try:
+        portfolio.cancel(order_id)
+    except trading212.OrderError as error:
+        raise HTTPException(400, str(error)) from error
+    return {"ok": True}
 
 
 @app.get("/api/portfolio/prices/{ticker}")

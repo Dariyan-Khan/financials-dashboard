@@ -1,6 +1,7 @@
-"""Reads a Trading 212 practice account. It cannot trade: there is no code to send orders.
+"""Reads a Trading 212 practice account, and sends its orders.
 
-The address is fixed to the practice server on purpose, so a live key does not work here.
+The address is fixed to the practice server on purpose, so a live key does not work here
+and no order can use real money.
 """
 
 import time
@@ -12,6 +13,7 @@ from .http import SourceError
 
 HOST = "https://demo.trading212.com"
 ORDERS = "/api/v0/equity/history/orders"
+PENDING = "/api/v0/equity/orders"
 MAX_PAGES = 10  # of 50 orders. The API allows 20 requests a minute.
 
 
@@ -49,6 +51,7 @@ def parse_account(summary: dict, positions: list[dict]) -> dict:
         "currency": summary["currency"],
         "total": summary["totalValue"],
         "cash": sum(cash.get(k) or 0 for k in ("availableToTrade", "reservedForOrders", "inPies")),
+        "available": cash.get("availableToTrade"),
         "invested": invested["currentValue"],
         "unrealised": invested["unrealizedProfitLoss"],
         "realised": invested["realizedProfitLoss"],
@@ -88,6 +91,7 @@ def parse_fills(items: list[dict]) -> list[dict]:
             "side": order["side"],
             "quantity": abs(fill["quantity"]),
             "price": fill["price"],
+            "net": abs(wallet["netValue"]) if wallet.get("netValue") else None,
             "profit": wallet.get("realisedProfitLoss") if order["side"] == "SELL" else None,
             "fees": sum(abs(t.get("quantity") or 0) for t in wallet.get("taxes") or []
                         if t.get("currency") == wallet.get("currency")),
@@ -110,7 +114,90 @@ def fetch_fills() -> dict:
     return {"fills": fills, "complete": False}
 
 
-def fetch_symbols() -> dict[str, str]:
-    """{Trading 212 ticker: the symbol the exchange uses today}"""
-    return {i["ticker"]: i["shortName"] for i in _get("/api/v0/equity/metadata/instruments")
-            if i.get("shortName")}
+def fetch_instruments() -> list[dict]:
+    """Everything that can be traded. `symbol` is what the exchange uses today."""
+    return [{"ticker": i["ticker"], "name": i.get("name") or i["ticker"],
+             "symbol": i.get("shortName") or "", "currency": i.get("currencyCode") or ""}
+            for i in _get("/api/v0/equity/metadata/instruments")]
+
+
+def parse_order(order: dict) -> dict:
+    about = order.get("instrument") or {}
+    return {"id": order["id"], "at": order.get("createdAt"), "ticker": order["ticker"],
+            "name": about.get("name") or order["ticker"], "currency": about.get("currency") or "",
+            "side": order.get("side") or ("SELL" if (order.get("quantity") or 0) < 0 else "BUY"),
+            "quantity": abs(order.get("quantity") or 0),
+            "filled": abs(order.get("filledQuantity") or 0),
+            "type": order.get("type") or "", "limit": order.get("limitPrice"),
+            "stop": order.get("stopPrice"), "status": order.get("status") or ""}
+
+
+def fetch_orders() -> list[dict]:
+    """Orders that are waiting: not yet filled, cancelled or expired."""
+    return [parse_order(o) for o in _get(PENDING)]
+
+
+class OrderError(Exception):
+    """An order was not accepted. The message is safe to show in the UI."""
+
+
+def _reason(response: httpx.Response) -> str:
+    try:
+        body = response.json()
+    except ValueError:
+        return ""
+    if not isinstance(body, dict):
+        return ""
+    said = next((body[k] for k in ("clarification", "detail", "message", "title")
+                 if isinstance(body.get(k), str) and body[k].strip()), "")
+    return said.strip()[:200]
+
+
+def _send(method: str, path: str, body: dict | None = None) -> httpx.Response:
+    """Send once and never retry: Trading 212 treats a repeat as a second order."""
+    try:
+        response = httpx.request(
+            method, HOST + path, json=body, timeout=30,
+            auth=(config.T212_API_KEY, config.T212_API_SECRET),
+            headers={"User-Agent": config.USER_AGENT})
+    except httpx.ConnectError as error:
+        raise OrderError("Trading 212 could not be reached, so nothing was sent") from error
+    except httpx.HTTPError as error:
+        raise OrderError("Trading 212 did not answer. It may still have gone through, so check "
+                         "your orders and holdings before trying again") from error
+    code = response.status_code
+    if code in (200, 201, 202, 204):
+        return response
+    if code == 401:
+        raise OrderError("Trading 212 refused the key. It must come from the Practice account")
+    if code == 403:
+        raise OrderError("Your Trading 212 key is not allowed to place or cancel orders. Make a "
+                         "new practice key that is, save it, then restart the dashboard")
+    if code == 404 and method == "DELETE":
+        raise OrderError("That order is no longer waiting. It may have been filled")
+    if code == 429:
+        raise OrderError("Too many orders at once. Wait a few seconds, then try again")
+    if code == 408 or code >= 500:
+        raise OrderError("Trading 212 had a problem. The order may still have gone through, so "
+                         "check your orders and holdings before trying again")
+    raise OrderError(f"Trading 212 did not accept it: {_reason(response) or f'status {code}'}")
+
+
+def place_order(ticker: str, side: str, quantity: float, limit: float | None,
+                keep: bool) -> dict:
+    """A market order, or a limit order when there is a limit price."""
+    body: dict = {"ticker": ticker, "quantity": -quantity if side == "SELL" else quantity}
+    if limit is None:
+        response = _send("POST", f"{PENDING}/market", body | {"extendedHours": False})
+    else:
+        response = _send("POST", f"{PENDING}/limit", body | {
+            "limitPrice": limit, "timeValidity": "GOOD_TILL_CANCEL" if keep else "DAY"})
+    try:
+        return parse_order(response.json())
+    except (ValueError, KeyError, TypeError, AttributeError) as error:
+        raise OrderError("The order was sent, but the answer was unclear. Check your orders and "
+                         "holdings before trying again") from error
+
+
+def cancel_order(order_id: int) -> None:
+    _send("DELETE", f"{PENDING}/{order_id}")

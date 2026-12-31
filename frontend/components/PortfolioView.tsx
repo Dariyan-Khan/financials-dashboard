@@ -2,8 +2,9 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { formatDay, formatMoney, formatPercent, formatPrice } from "@/lib/format";
-import type { Account, Portfolio } from "@/lib/types";
+import type { Account, Indicator, Portfolio } from "@/lib/types";
 import { HoldingChart } from "./HoldingChart";
+import { type Pick, Trade, WaitingOrders } from "./Trade";
 import { ValueChart } from "./ValueChart";
 import { lastDays, RangePicker } from "./RangePicker";
 
@@ -13,10 +14,15 @@ const tone = (value: number | null | undefined) =>
 const shares = (n: number) => n.toLocaleString("en-GB", { maximumFractionDigits: 4 });
 
 /** The Portfolio tab. It reads the account again whenever the dashboard reloads. */
-export function PortfolioView({ version }: { version: string }) {
+export function PortfolioView({ version, indicators }: {
+  version: string;
+  indicators: Indicator[];
+}) {
   const [data, setData] = useState<Portfolio | null>(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(true);
+  const [pick, setPick] = useState<Pick | null>(null);
+  const [changes, setChanges] = useState(0);
 
   const load = useCallback(async () => {
     setBusy(true);
@@ -34,7 +40,13 @@ export function PortfolioView({ version }: { version: string }) {
 
   useEffect(() => {
     void load();
-  }, [load, version]);
+  }, [load, version, changes]);
+
+  // A market order is usually filled within seconds, so look again shortly after.
+  const changed = useCallback(() => {
+    setChanges((n) => n + 1);
+    setTimeout(() => setChanges((n) => n + 1), 8000);
+  }, []);
 
   return (
     <>
@@ -50,8 +62,11 @@ export function PortfolioView({ version }: { version: string }) {
       {data?.account && (
         <div className={busy ? "content refreshing" : "content"}>
           <Value account={data.account} />
+          <Trade account={data.account} indicators={indicators} pick={pick} onPick={setPick}
+            onDone={changed} />
+          <WaitingOrders version={changes} onDone={changed} />
+          <Holdings account={data.account} onPick={setPick} />
           <Stats account={data.account} />
-          <Holdings account={data.account} />
           <Trades account={data.account} />
         </div>
       )}
@@ -65,21 +80,50 @@ function Setup() {
       <h2>Connect your practice account</h2>
       <ol className="steps">
         <li>In Trading 212, switch to Practice, then open Settings and API.</li>
-        <li>Make a key that can read account data, portfolio, order history and metadata.</li>
+        <li>Make a key that can read account data, portfolio, order history and metadata.
+          To trade from here, also allow it to read and execute orders.</li>
         <li>On your computer, run ./start.command --key and paste the key and its secret.</li>
         <li>Restart the dashboard.</li>
       </ol>
       <p className="muted">
-        This page can only read. It has no way to place orders, and a real-money key will not work.
+        Orders use practice money only. A real-money key will not work.
       </p>
     </section>
   );
 }
 
+const ratio = (v: number) => v.toFixed(2).replace("-", "\u2212");
+
+const METRICS = [
+  { id: "total", name: "Account value" },
+  { id: "pnl", name: "PnL", note: "Profit on open and closed trades together, since your first trade." },
+  { id: "gmv", name: "GMV", note: "Gross market value: every holding added up." },
+  { id: "cash", name: "Cash", note: "Includes cash set aside for waiting orders." },
+  { id: "sharpe", name: "Sharpe", note: "Yearly return above cash divided by yearly volatility, over the last 63 daily moves." },
+] as const;
+
 function Value({ account: a }: { account: Account }) {
   const [days, setDays] = useState(183);
-  const points = useMemo(() => lastDays(a.values, days), [a.values, days]);
+  const [shown, setShown] = useState<(typeof METRICS)[number]["id"]>("total");
+  const metric = METRICS.find((m) => m.id === shown)!;
+  const all = shown === "total" ? a.values : a.histories[shown];
+  const points = useMemo(() => lastDays(all, days), [all, days]);
   const money = (v: number, sign = false) => formatMoney(v, a.currency, sign);
+  const share = (v: number) => (a.total ? `${formatPercent((v / a.total) * 100, false)} of account` : "");
+  const figures: { name: string; value: string; note: string; colour?: string }[] = [
+    { name: "PnL", value: money(a.pnl, true), colour: tone(a.pnl), note: "Open and closed trades" },
+    {
+      name: "Latest PnL", value: a.pnl_day ? money(a.pnl_day.change, true) : "n/a",
+      colour: tone(a.pnl_day?.change),
+      note: a.pnl_day ? `Since ${formatDay(a.pnl_day.since)}` : "Needs a second day",
+    },
+    { name: "GMV", value: money(a.gmv), note: share(a.gmv) },
+    { name: "Cash", value: money(a.cash), note: share(a.cash) },
+    {
+      name: "Sharpe", value: a.sharpe == null ? "n/a" : ratio(a.sharpe),
+      note: a.sharpe == null ? `Needs ${a.sharpe_needs || "more"} more days` : "Last 63 daily moves",
+    },
+  ];
   return (
     <section className="wide" aria-labelledby="value-heading">
       <h2 id="value-heading">Account value</h2>
@@ -91,22 +135,45 @@ function Value({ account: a }: { account: Account }) {
           {formatDay(a.since_last.day)}
         </p>
       )}
-      {a.values.length > 1 ? (
+      <dl className="figures">
+        {figures.map((f) => (
+          <div key={f.name}>
+            <dt>{f.name}</dt>
+            <dd className={f.colour}>{f.value}</dd>
+            <dd className="muted small">{f.note}</dd>
+          </div>
+        ))}
+      </dl>
+      <h3>History</h3>
+      <div className="metrics" role="group" aria-label="What the chart shows">
+        {METRICS.map((m) => (
+          <button key={m.id} type="button" aria-pressed={shown === m.id} onClick={() => setShown(m.id)}>
+            {m.name}
+          </button>
+        ))}
+      </div>
+      {all.length > 1 ? (
         <ValueChart
-          name="Account value"
+          name={metric.name}
           points={points}
           state="ready"
-          format={(v) => money(v)}
-          formatTick={(v, decimals) => formatMoney(v, a.currency, false, decimals)}
-          source="Saved daily by this dashboard"
-          controls={<RangePicker name="account value" days={days} onChange={setDays} />}
+          level={shown === "pnl" || shown === "sharpe" ? 0 : null}
+          format={(v) => (shown === "sharpe" ? ratio(v) : money(v, shown === "pnl"))}
+          formatTick={(v, decimals) => (shown === "sharpe" ? ratio(v)
+            : formatMoney(v, a.currency, false, decimals))}
+          source={a.estimated_until && a.estimated_until >= (points[0]?.[0] ?? "")
+            ? `Some days up to ${formatDay(a.estimated_until)} are worked out from your trades and closing prices`
+            : "Saved daily by this dashboard"}
+          controls={<RangePicker name={metric.name} days={days} onChange={setDays} />}
         />
       ) : (
         <p className="empty">
-          The graph starts tomorrow. Trading 212 does not share past account values, so this
-          dashboard saves one each weekday while it is running.
+          {shown === "sharpe"
+            ? "This graph needs at least 21 daily moves. It fills in as each weekday is saved."
+            : "This graph needs two days. The dashboard saves one each weekday while it is running."}
         </p>
       )}
+      {"note" in metric && <p className="muted small">{metric.note}</p>}
     </section>
   );
 }
@@ -117,10 +184,9 @@ function Stats({ account: a }: { account: Account }) {
   const t = a.trades;
   const groups: { title: string; note?: string; rows: [string, string, string?][] }[] = [
     {
-      title: "Money",
+      title: "PnL",
       rows: [
-        ["Cash", money(a.cash, false)],
-        ["Invested", money(a.invested, false)],
+        ["Total", money(a.pnl), tone(a.pnl)],
         ["Profit on open holdings", money(a.unrealised), tone(a.unrealised)],
         ["Profit on closed trades", money(a.realised), tone(a.realised)],
       ],
@@ -129,7 +195,7 @@ function Stats({ account: a }: { account: Account }) {
       title: "Performance",
       note: a.against
         ? `S&P 500 compared from ${formatDay(a.against.from)} to ${formatDay(a.against.to)}, in dollars and without dividends.`
-        : "These fill in as daily values are saved. Volatility needs 20 daily moves.",
+        : "These fill in as daily values are saved. Volatility and Sharpe need 20 daily moves.",
       rows: [
         [a.since_start ? `Return since ${formatDay(a.since_start.day)}` : "Return",
           formatPercent(a.since_start?.pct), tone(a.since_start?.pct)],
@@ -137,6 +203,7 @@ function Stats({ account: a }: { account: Account }) {
         ["S&P 500 return", formatPercent(a.against?.index)],
         ["Largest fall from a high", formatPercent(a.drawdown)],
         ["Yearly volatility", formatPercent(a.volatility, false)],
+        ["Sharpe ratio", a.sharpe == null ? "n/a" : ratio(a.sharpe)],
       ],
     },
     {
@@ -172,16 +239,16 @@ function Stats({ account: a }: { account: Account }) {
   );
 }
 
-function Holdings({ account: a }: { account: Account }) {
+function Holdings({ account: a, onPick }: { account: Account; onPick: (pick: Pick) => void }) {
   const [open, setOpen] = useState<string | null>(null);
   return (
     <section className="wide" aria-labelledby="holdings-heading">
       <h2 id="holdings-heading">Holdings</h2>
       {a.holdings.length === 0 ? (
-        <p className="empty">Nothing held yet. Trades you place in Trading 212 appear here.</p>
+        <p className="empty">Nothing held yet. Buy something above, or in Trading 212.</p>
       ) : (
         <>
-          <p className="muted">Choose one to see its price graph and your trades on it.</p>
+          <p className="muted">Choose one to buy more, sell, or see its price graph and your trades on it.</p>
           <table className="indicators holdings">
             <thead>
               <tr>
@@ -216,6 +283,19 @@ function Holdings({ account: a }: { account: Account }) {
                   {open === h.ticker && (
                     <tr className="detail">
                       <td colSpan={6}>
+                        <p className="actions">
+                          {(["BUY", "SELL"] as const).map((side) => (
+                            <button key={side} type="button" className="button" onClick={() => onPick({
+                              side,
+                              instrument: {
+                                ticker: h.ticker, name: h.name, symbol: h.ticker.split("_")[0]!,
+                                currency: h.currency,
+                              },
+                            })}>
+                              {side === "BUY" ? "Buy more" : "Sell"}
+                            </button>
+                          ))}
+                        </p>
                         <HoldingChart ticker={h.ticker} name={h.name} currency={h.currency} />
                       </td>
                     </tr>

@@ -108,7 +108,7 @@ def test_every_sector_has_bellwethers():
     sectors = {i.id for i in CATALOG if i.group == "sectors"}
     assert len(sectors) == 7
     assert {i.sector for i in CATALOG if i.sector} == sectors
-    assert len(service.TICKERS) <= 48  # Tiingo's free plan allows 50 requests an hour
+    assert len(service.TICKERS) <= 50  # Tiingo's free plan allows 50 requests an hour
 
 
 def test_spot_links_point_at_prices_with_a_unit():
